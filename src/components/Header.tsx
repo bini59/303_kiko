@@ -17,7 +17,12 @@ interface HeaderProps {
 
 type HeaderAuthState =
   | { status: "guest"; loginUrl: string | null }
-  | { status: "authenticated"; name: string | null; isPro: boolean }
+  | {
+      status: "authenticated";
+      name: string | null;
+      isPro: boolean;
+      isAdmin: boolean;
+    }
   | { status: "blocked" };
 
 export function Header({ onOpenHistory }: HeaderProps) {
@@ -54,19 +59,23 @@ export function Header({ onOpenHistory }: HeaderProps) {
             isUsageInfo(data.usage) &&
             (data.usage.plan === "pro" || data.usage.plan === "pro_grace");
           let name: string | null = null;
+          let isAdmin = false;
 
           try {
             const meRes = await fetch("/api/me", { cache: "no-store" });
             if (!cancelled && meRes.ok) {
               const meData = (await meRes.json().catch(() => null)) as {
                 name?: unknown;
+                isAdmin?: unknown;
               } | null;
-              if (
-                meData &&
-                typeof meData.name === "string" &&
-                meData.name.trim().length > 0
-              ) {
-                name = meData.name.trim();
+              if (meData && typeof meData === "object") {
+                if (
+                  typeof meData.name === "string" &&
+                  meData.name.trim().length > 0
+                ) {
+                  name = meData.name.trim();
+                }
+                isAdmin = meData.isAdmin === true;
               }
             }
           } catch {
@@ -74,7 +83,7 @@ export function Header({ onOpenHistory }: HeaderProps) {
           }
 
           if (!cancelled) {
-            setAuthState({ status: "authenticated", name, isPro });
+            setAuthState({ status: "authenticated", name, isPro, isAdmin });
           }
           return;
         }
@@ -152,6 +161,24 @@ export function Header({ onOpenHistory }: HeaderProps) {
           >
             학습 기록
           </button>
+
+          {authState.status === "authenticated" && authState.isAdmin && (
+            <Link
+              href="/admin"
+              aria-current={
+                pathname === "/admin" || pathname.startsWith("/admin/")
+                  ? "page"
+                  : undefined
+              }
+              className={`inline-flex items-center whitespace-nowrap shrink-0 min-h-10 px-2 sm:px-3 rounded-xl text-[13px] sm:text-[14px] font-semibold transition-colors duration-100 ${
+                pathname === "/admin" || pathname.startsWith("/admin/")
+                  ? "bg-accent/10 text-accent"
+                  : "text-muted hover:text-foreground hover:bg-chip"
+              }`}
+            >
+              관리자
+            </Link>
+          )}
 
           {authState.status === "authenticated" ? (
             <Link
