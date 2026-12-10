@@ -35,6 +35,7 @@
 - 랜딩·요금제·네비게이션·법적 페이지 (`src/components/Header.tsx`, `src/components/Footer.tsx`, `src/components/PricingSection.tsx`, `src/components/LegalPageShell.tsx`, `src/lib/site.ts`, `/terms`, `/privacy`, `/refund`): 공통 헤더(브랜드/요금제/학습 기록/로그인·계정+Pro 배지), 월간($5)/연간($49, 약 18% 할인) 토글 요금제 섹션(`#pricing`), Polar 심사용 법적 페이지 및 공통 푸터.
 - 계정·구독 관리 및 상태 배너 (`src/app/account/page.tsx`, `src/components/AccountClient.tsx`, `src/components/WithdrawConfirmDialog.tsx`, `src/components/GracePeriodBanner.tsx`, `src/lib/billing-types.ts`): 계정 정보·로그아웃(`/api/logout`), Free/Polar Pro/수동 부여 Pro/유예 기간(`pro_grace`)별 구독·사용량 표시, `?checkout=success` 웹훅 반영 폴링 배너, `pro_grace` 7일 유예 경고 배너(`/account`·`LearnView`), 확인 다이얼로그 포함 서비스 탈퇴(`POST /api/membership`).
 - 관리자 유저/구독 API (`src/lib/require-admin.ts`, `src/lib/admin-users.ts`, `src/lib/admin-types.ts`, `/api/admin/users`, `/api/admin/users/[authUserId]/subscription`): `321_auth` `isAdminUser` 권한 검증(401/403/503), `auth_profile`·`subscription`·당월 `verify_usage` 조인 조회(검색/플랜 필터/페이지네이션), 수동 Pro 부여/해제(ISO 날짜 검증 및 활성 Polar 유료 구독 충돌 409 방어).
+- 관리자 화면 및 네비게이션 (`src/app/admin/page.tsx`, `src/components/AdminUsersClient.tsx`, `src/components/ManualProDialog.tsx`, `src/lib/admin-format.ts`, `src/components/Header.tsx`): 서버 `verifyAdminBySid` 가드(401 로그인 리다이렉트·403/503 안내), 이메일/이름/ID 검색·플랜 필터(`전체`/`Pro`/`Free`)·페이지네이션 테이블, 수동 Pro 부여(`PUT`)/해제(`DELETE`) 및 활성 Polar 구독 변경 비활성 다이얼로그, `Header`의 `isAdmin === true` 전용 `/admin` 링크.
 - 자막 동기화: YouTube IFrame API onStateChange + 타임스탬프 매칭
 
 ## 작업 플로우
@@ -69,7 +70,7 @@
 - 판정 응답은 서버/provider/UI/저장 시 구조 검사. 기록 로드 시 잘못된 원소만 제외하고 정상 기록 보존.
 
 ## 테스트 현황
-- 단위/통합 테스트: 33개 파일, 200 테스트
+- 단위/통합 테스트: 34개 파일, 215 테스트
 - E2E 테스트: 1개 파일, 6 테스트
 - 전체 통과 (typecheck + build 포함)
 

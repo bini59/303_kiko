@@ -207,6 +207,77 @@ describe("Header", () => {
     fireEvent.click(screen.getByRole("button", { name: "학습 기록" }));
     expect(mockPush).toHaveBeenCalledWith("/?view=history");
   });
+
+  it("hides /admin link for guests, non-admin users, blocked users, and /api/me failures", async () => {
+    // 1. Guest
+    mockHeaderFetch({
+      usageBody: {
+        authenticated: false,
+        loginUrl: null,
+        usage: { plan: "trial", used: 0, limit: 3, remaining: 3, resetAt: null },
+      },
+    });
+    const { unmount: unmountGuest } = render(<Header />);
+    await screen.findByRole("link", { name: "로그인" });
+    expect(screen.queryByRole("link", { name: "관리자" })).not.toBeInTheDocument();
+    unmountGuest();
+
+    // 2. Authenticated non-admin (isAdmin: false)
+    mockHeaderFetch({
+      usageBody: {
+        authenticated: true,
+        loginUrl: null,
+        usage: { plan: "free", used: 1, limit: 30, remaining: 29, resetAt: null },
+      },
+      meBody: { userId: "u-member", name: "멤버", isAdmin: false },
+    });
+    const { unmount: unmountMember } = render(<Header />);
+    await screen.findByRole("link", { name: "멤버" });
+    expect(screen.queryByRole("link", { name: "관리자" })).not.toBeInTheDocument();
+    unmountMember();
+
+    // 3. Authenticated when /api/me omits isAdmin or returns 500
+    mockHeaderFetch({
+      usageBody: {
+        authenticated: true,
+        loginUrl: null,
+        usage: { plan: "free", used: 1, limit: 30, remaining: 29, resetAt: null },
+      },
+      meStatus: 500,
+      meBody: { error: "boom" },
+    });
+    const { unmount: unmountFail } = render(<Header />);
+    await screen.findByRole("link", { name: "계정" });
+    expect(screen.queryByRole("link", { name: "관리자" })).not.toBeInTheDocument();
+    unmountFail();
+
+    // 4. Blocked (403)
+    mockHeaderFetch({
+      usageStatus: 403,
+      usageBody: { error: "forbidden" },
+    });
+    render(<Header />);
+    await screen.findByRole("link", { name: "계정" });
+    expect(screen.queryByRole("link", { name: "관리자" })).not.toBeInTheDocument();
+  });
+
+  it("exposes /admin link only when authenticated user has isAdmin === true and marks active route", async () => {
+    mockPathname = "/admin";
+    mockHeaderFetch({
+      usageBody: {
+        authenticated: true,
+        loginUrl: null,
+        usage: { plan: "pro", used: 0, limit: null, remaining: null, resetAt: null },
+      },
+      meBody: { userId: "u-admin", name: "운영자", isAdmin: true },
+    });
+
+    render(<Header />);
+
+    const adminLink = await screen.findByRole("link", { name: "관리자" });
+    expect(adminLink).toHaveAttribute("href", "/admin");
+    expect(adminLink).toHaveAttribute("aria-current", "page");
+  });
 });
 
 describe("Footer", () => {
