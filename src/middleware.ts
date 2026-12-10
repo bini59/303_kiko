@@ -91,10 +91,11 @@ export async function middleware(req: NextRequest) {
   }
 
   if (verdict.status === 403) {
-    // Allow /account and /api/membership to handle withdrawn/suspended lifecycle actions without redirect loops.
+    // Allow /account, /api/membership, and /api/logout for withdrawn/suspended users without redirect loops.
     if (
       matchesPathOrSubpath(pathname, "/account") ||
-      pathname === "/api/membership"
+      pathname === "/api/membership" ||
+      pathname === "/api/logout"
     ) {
       return NextResponse.next({ request: { headers } });
     }

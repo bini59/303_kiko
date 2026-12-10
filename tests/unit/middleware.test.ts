@@ -19,12 +19,15 @@ const activeUser = {
 
 function makeRequest(
   path: string,
-  options: { cookie?: string; spoofUserId?: string } = {}
+  options: { cookie?: string; spoofUserId?: string; method?: string } = {}
 ): NextRequest {
   const headers = new Headers();
   if (options.cookie) headers.set("cookie", options.cookie);
   if (options.spoofUserId) headers.set(USER_HEADER, options.spoofUserId);
-  return new NextRequest(`https://kiko.bini59.dev${path}`, { headers });
+  return new NextRequest(`https://kiko.bini59.dev${path}`, {
+    method: options.method,
+    headers,
+  });
 }
 
 describe("middleware", () => {
@@ -222,6 +225,85 @@ describe("middleware", () => {
       makeRequest("/api/billing/status", { cookie: "sid=s-down" })
     );
     expect(authDown.status).toBe(503);
+  });
+
+  it("allows 403 (withdrawn/suspended) users to reach POST /api/logout without injecting x-user-id while keeping 401 protected", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 403 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ...activeUser,
+            membership: {
+              role: "member",
+              status: "suspended",
+              joinedAt: "2026-12-01T00:00:00Z",
+            },
+          }),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ...activeUser,
+            membership: {
+              role: "member",
+              status: "withdrawn",
+              joinedAt: "2026-12-01T00:00:00Z",
+            },
+          }),
+          { status: 200 }
+        )
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    // Missing sid -> 401 unauthorized
+    const anonLogout = await middleware(
+      makeRequest("/api/logout", { method: "POST" })
+    );
+    expect(anonLogout.status).toBe(401);
+    expect(await anonLogout.json()).toEqual({ error: "unauthorized" });
+
+    // Upstream HTTP 403 -> passthrough without x-user-id
+    const http403Logout = await middleware(
+      makeRequest("/api/logout", {
+        method: "POST",
+        cookie: "sid=s-logout-403",
+        spoofUserId: "forged",
+      })
+    );
+    expect(http403Logout.status).toBe(200);
+    expect(
+      http403Logout.headers.get("x-middleware-request-x-user-id")
+    ).toBeNull();
+
+    // Suspended membership -> passthrough without x-user-id
+    const suspendedLogout = await middleware(
+      makeRequest("/api/logout", {
+        method: "POST",
+        cookie: "sid=s-logout-suspended",
+        spoofUserId: "forged",
+      })
+    );
+    expect(suspendedLogout.status).toBe(200);
+    expect(
+      suspendedLogout.headers.get("x-middleware-request-x-user-id")
+    ).toBeNull();
+
+    // Withdrawn membership -> passthrough without x-user-id
+    const withdrawnLogout = await middleware(
+      makeRequest("/api/logout", {
+        method: "POST",
+        cookie: "sid=s-logout-withdrawn",
+        spoofUserId: "forged",
+      })
+    );
+    expect(withdrawnLogout.status).toBe(200);
+    expect(
+      withdrawnLogout.headers.get("x-middleware-request-x-user-id")
+    ).toBeNull();
   });
 
   it("readSession reads trimmed x-user-id header", () => {
