@@ -27,7 +27,9 @@
 ## 아키텍처
 - LLM: 전략 패턴 (`LLMProvider` 인터페이스 → OpenAI 구현체)
 - YouTube: Data API v3 + 자막 추출
-- 자막 캐시: 추출 성공한 Transcript를 SQLite(`node:sqlite`, Node 22+)에 videoId 키로 저장, 캐시 우선 조회 (`TRANSCRIPT_CACHE_PATH`, 기본 `data/kiko.db`)
+- 공용 DB (`src/lib/db.ts`): `node:sqlite`(`DatabaseSync`, Node 22+) 단일 연결(WAL + `foreign_keys = ON`). `DATABASE_PATH` → `TRANSCRIPT_CACHE_PATH` → `data/kiko.db` 폴백. 테이블: `transcripts`, `auth_profile`, `membership_state`, `subscription`, `verify_usage`.
+- 자막 캐시: 공용 DB를 사용하는 `TranscriptCache`에 `videoId` 키로 저장, 캐시 우선 조회.
+- 인증·멤버십: `321_auth` SSO 연동(`src/lib/env.ts`, `src/lib/auth.ts`, `src/lib/session.ts`, `src/lib/membership.ts`, `src/lib/users.ts`, `src/middleware.ts`), `/api/me`, `/api/logout`, `/api/membership` 라우트. SSO 미설정 시에도 공개 기능(`/`, `/api/youtube`, `/api/verify`)은 정상 동작.
 - 자막 동기화: YouTube IFrame API onStateChange + 타임스탬프 매칭
 
 ## 작업 플로우
@@ -62,7 +64,7 @@
 - 판정 응답은 서버/provider/UI/저장 시 구조 검사. 기록 로드 시 잘못된 원소만 제외하고 정상 기록 보존.
 
 ## 테스트 현황
-- 단위/통합 테스트: 15개 파일, 88 테스트
+- 단위/통합 테스트: 22개 파일, 125 테스트
 - E2E 테스트: 1개 파일, 6 테스트
 - 전체 통과 (typecheck + build 포함)
 
