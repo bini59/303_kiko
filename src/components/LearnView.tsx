@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { VerifyPanel } from "./VerifyPanel";
 import { ArrowLeft } from "lucide-react";
 import { Card } from "./ui/Card";
@@ -8,6 +8,7 @@ import { VideoPlayer } from "./VideoPlayer";
 import { ScriptPanel } from "./ScriptPanel";
 import { PlaybackControls } from "./PlaybackControls";
 import { VideoInfo, TranscriptEntry } from "@/lib/youtube/types";
+import { UsageInfo, isUsageInfo } from "@/lib/quota-types";
 
 interface LearnViewProps {
   videoId: string;
@@ -41,6 +42,41 @@ export function LearnView({
   transcriptError,
 }: LearnViewProps) {
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [usage, setUsage] = useState<UsageInfo | null>(null);
+  const [loginUrl, setLoginUrl] = useState<string | null>(null);
+  const usageUpdatedByVerifyRef = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadUsage() {
+      try {
+        const res = await fetch("/api/verify/usage", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json().catch(() => null);
+        if (cancelled || !data || typeof data !== "object") return;
+        if (!usageUpdatedByVerifyRef.current && isUsageInfo(data.usage)) {
+          setUsage(data.usage);
+        }
+        if (typeof data.loginUrl === "string" || data.loginUrl === null) {
+          setLoginUrl(data.loginUrl);
+        }
+      } catch {
+        // Ignore usage load failures; VerifyPanel will still update usage on POST /api/verify.
+      }
+    }
+
+    loadUsage();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function handleUsageChange(nextUsage: UsageInfo) {
+    usageUpdatedByVerifyRef.current = true;
+    setUsage(nextUsage);
+  }
+
   return (
     <main className="min-h-screen flex flex-col md:flex-row gap-4 p-4 md:p-6">
       {/* 좌 사이드바: 플레이어 + 영상 정보. */}
@@ -66,7 +102,14 @@ export function LearnView({
           </Card>
         )}
         {transcript[selectedIndex] && (
-          <VerifyPanel key={`${videoId}:${selectedIndex}`} videoId={videoId} entry={transcript[selectedIndex]} />
+          <VerifyPanel
+            key={`${videoId}:${selectedIndex}`}
+            videoId={videoId}
+            entry={transcript[selectedIndex]}
+            usage={usage}
+            loginUrl={loginUrl}
+            onUsageChange={handleUsageChange}
+          />
         )}
       </aside>
 
