@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { GoogleAnalytics } from "@next/third-parties/google";
+import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
 import "./globals.css";
 
 // GA4 측정 ID. 공개 식별자라 기본값을 코드에 두고, 필요 시 NEXT_PUBLIC_GA_ID로 override.
@@ -19,7 +21,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ko">
-      <body className="antialiased">{children}</body>
+      <body className="antialiased min-h-screen flex flex-col">
+        <Header />
+        <div className="flex-1">{children}</div>
+        <Footer />
+      </body>
       {GA_ENABLED ? <GoogleAnalytics gaId={GA_ID} /> : null}
     </html>
   );

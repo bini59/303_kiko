@@ -1,8 +1,13 @@
 "use client";
 
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  KIKO_GO_HOME_EVENT,
+  KIKO_GO_PRICING_EVENT,
+  KIKO_OPEN_HISTORY_EVENT,
+} from "@/components/Header";
 import { HistoryView } from "@/components/HistoryView";
 import { loadHistory, StudyRecord } from "@/lib/history/storage";
-import { useState } from "react";
 import { Landing } from "@/components/Landing";
 import { LearnView } from "@/components/LearnView";
 import { useYouTubePlayer } from "@/hooks/useYouTubePlayer";
@@ -17,10 +22,14 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [transcriptError, setTranscriptError] = useState("");
+  const [pendingScrollToPricing, setPendingScrollToPricing] = useState(false);
 
   const { currentTime, duration, isPlaying, playerRef, seekTo, play, pause } =
     useYouTubePlayer(videoId);
   const activeIndex = useTranscriptSync(transcript, currentTime);
+
+  const playerStateRef = useRef({ videoId, isPlaying, pause });
+  playerStateRef.current = { videoId, isPlaying, pause };
 
   const handleSubmit = async (id: string) => {
     setLoading(true);
@@ -50,26 +59,62 @@ export default function Home() {
     }
   };
 
-  const handleBack = () => {
+  const handleBack = useCallback(() => {
     setVideoId("");
     setVideoInfo(null);
     setTranscript([]);
     setTranscriptError("");
     setError("");
-  };
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("view") === "history") {
+      setHistory(loadHistory());
+      window.history.replaceState(null, "", "/");
+    }
+
+    const handleOpenHistory = () => {
+      if (playerStateRef.current.videoId && playerStateRef.current.isPlaying) {
+        playerStateRef.current.pause();
+      }
+      setHistory(loadHistory());
+    };
+
+    const handleGoHome = () => {
+      setHistory(null);
+      handleBack();
+    };
+
+    const handleGoPricing = () => {
+      setHistory(null);
+      handleBack();
+      setPendingScrollToPricing(true);
+    };
+
+    window.addEventListener(KIKO_OPEN_HISTORY_EVENT, handleOpenHistory);
+    window.addEventListener(KIKO_GO_HOME_EVENT, handleGoHome);
+    window.addEventListener(KIKO_GO_PRICING_EVENT, handleGoPricing);
+
+    return () => {
+      window.removeEventListener(KIKO_OPEN_HISTORY_EVENT, handleOpenHistory);
+      window.removeEventListener(KIKO_GO_HOME_EVENT, handleGoHome);
+      window.removeEventListener(KIKO_GO_PRICING_EVENT, handleGoPricing);
+    };
+  }, [handleBack]);
+
+  useEffect(() => {
+    if (!pendingScrollToPricing || history !== null || videoId !== "") {
+      return;
+    }
+    setPendingScrollToPricing(false);
+    document.getElementById("pricing")?.scrollIntoView({ behavior: "smooth" });
+  }, [pendingScrollToPricing, history, videoId]);
 
   return (
     <>
       {history && <HistoryView records={history} onBack={() => setHistory(null)} />}
       <div hidden={history !== null}>
-        <nav className="px-4 pt-4">
-          <button
-            className="font-semibold text-accent min-h-12"
-            onClick={() => { if (isPlaying) pause(); setHistory(loadHistory()); }}
-          >
-            학습 기록
-          </button>
-        </nav>
         {!videoId ? (
           <Landing onSubmit={handleSubmit} loading={loading} error={error} />
         ) : (
