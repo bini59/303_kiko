@@ -9,6 +9,7 @@ import { isUsageInfo } from "@/lib/quota-types";
 export const KIKO_OPEN_HISTORY_EVENT = "kiko:open-history";
 export const KIKO_GO_HOME_EVENT = "kiko:go-home";
 export const KIKO_GO_PRICING_EVENT = "kiko:go-pricing";
+export const KIKO_AUTH_REFRESH_EVENT = "kiko:auth-refresh";
 
 interface HeaderProps {
   onOpenHistory?: () => void;
@@ -89,8 +90,10 @@ export function Header({ onOpenHistory }: HeaderProps) {
     }
 
     loadAuthState();
+    window.addEventListener(KIKO_AUTH_REFRESH_EVENT, loadAuthState);
     return () => {
       cancelled = true;
+      window.removeEventListener(KIKO_AUTH_REFRESH_EVENT, loadAuthState);
     };
   }, [pathname]);
 
