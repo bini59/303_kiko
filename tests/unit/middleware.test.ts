@@ -135,6 +135,19 @@ describe("middleware", () => {
       makeRequest("/api/verify", { cookie: "sid=s-500" })
     );
     expect(unavailable.status).toBe(503);
+
+    // 7. /api/verify/usage also uses soft-auth (anonymous passes, valid sid injects user)
+    const usageAnon = await middleware(
+      makeRequest("/api/verify/usage", { spoofUserId: "forged" })
+    );
+    expect(usageAnon.status).toBe(200);
+    expect(usageAnon.headers.get("x-middleware-request-x-user-id")).toBeNull();
+
+    const usageAuthed = await middleware(
+      makeRequest("/api/verify/usage", { cookie: "sid=s-ok", spoofUserId: "forged" })
+    );
+    expect(usageAuthed.status).toBe(200);
+    expect(usageAuthed.headers.get("x-middleware-request-x-user-id")).toBe("user-123");
   });
 
   it("returns 503 on protected routes when auth is not configured", async () => {
