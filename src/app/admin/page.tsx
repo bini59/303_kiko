@@ -17,6 +17,8 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: `관리자 - ${SERVICE_NAME}`,
   description: `${SERVICE_NAME} 관리자 유저 조회 및 수동 Pro 구독 관리`,
+  alternates: { canonical: null },
+  robots: { index: false, follow: false },
 };
 
 const SECONDARY_LINK_CLASS =

@@ -185,7 +185,10 @@ export function Header({ onOpenHistory }: HeaderProps) {
               href="/account"
               className="inline-flex items-center min-w-0 gap-1.5 min-h-10 rounded-xl border border-line bg-card px-2.5 sm:px-3 py-1.5 text-[13px] sm:text-[13.5px] font-semibold text-foreground transition-colors duration-100 hover:bg-chip"
             >
-              <span className="max-w-[68px] sm:max-w-[120px] truncate">
+              <span
+                data-clarity-mask="true"
+                className="max-w-[68px] sm:max-w-[120px] truncate"
+              >
                 {authState.name || "계정"}
               </span>
               {authState.isPro && (

@@ -10,6 +10,7 @@ import {
   isQuotaErrorCode,
   isUsageInfo,
 } from "@/lib/quota-types";
+import { toAnalyticsPlan, trackEvent } from "@/lib/analytics";
 import { Card } from "./ui/Card";
 import { Button } from "./ui/Button";
 
@@ -19,6 +20,7 @@ export interface VerifyPanelProps {
   usage?: UsageInfo | null;
   loginUrl?: string | null;
   onUsageChange?: (usage: UsageInfo) => void;
+  trackedQuotaCodeRef?: React.MutableRefObject<QuotaErrorCode | null>;
 }
 
 function formatUsageLabel(usage: UsageInfo): string {
@@ -46,6 +48,7 @@ export function VerifyPanel({
   usage: controlledUsage,
   loginUrl: controlledLoginUrl,
   onUsageChange,
+  trackedQuotaCodeRef,
 }: VerifyPanelProps) {
   const [translation, setTranslation] = useState("");
   const [result, setResult] = useState<VerifyResult | null>(null);
@@ -55,6 +58,9 @@ export function VerifyPanel({
   const [internalUsage, setInternalUsage] = useState<UsageInfo | null>(null);
   const [internalLoginUrl, setInternalLoginUrl] = useState<string | null>(null);
   const usageUpdatedByVerifyRef = useRef(false);
+  const internalTrackedQuotaCodeRef = useRef<QuotaErrorCode | null>(null);
+  const lastTrackedQuotaCodeRef =
+    trackedQuotaCodeRef ?? internalTrackedQuotaCodeRef;
 
   const isControlledUsage = controlledUsage !== undefined;
   const usage = isControlledUsage ? controlledUsage : internalUsage;
@@ -108,6 +114,18 @@ export function VerifyPanel({
         : null);
   const isLimitReached = effectiveLimitCode !== null;
 
+  useEffect(() => {
+    if (!effectiveLimitCode) {
+      lastTrackedQuotaCodeRef.current = null;
+      return;
+    }
+    if (lastTrackedQuotaCodeRef.current === effectiveLimitCode) {
+      return;
+    }
+    lastTrackedQuotaCodeRef.current = effectiveLimitCode;
+    trackEvent("verify_quota_hit", { code: effectiveLimitCode });
+  }, [effectiveLimitCode, lastTrackedQuotaCodeRef]);
+
   function applyUsageUpdate(nextUsage: UsageInfo) {
     usageUpdatedByVerifyRef.current = true;
     if (!isControlledUsage) {
@@ -119,6 +137,11 @@ export function VerifyPanel({
   async function verify(event: React.FormEvent) {
     event.preventDefault();
     if (pending || !translation.trim() || isLimitReached) return;
+    let trackedAttempt = false;
+    if (usage) {
+      trackedAttempt = true;
+      trackEvent("verify_attempt", { plan: toAnalyticsPlan(usage.plan) });
+    }
     setPending(true);
     setError("");
     setResult(null);
@@ -131,6 +154,12 @@ export function VerifyPanel({
       });
       const data = await response.json().catch(() => null);
       if (isUsageInfo(data?.usage)) {
+        if (!trackedAttempt) {
+          trackedAttempt = true;
+          trackEvent("verify_attempt", {
+            plan: toAnalyticsPlan(data.usage.plan),
+          });
+        }
         applyUsageUpdate(data.usage);
       }
       if (!response.ok) {
@@ -160,6 +189,9 @@ export function VerifyPanel({
     } catch (err) {
       setError(err instanceof Error ? err.message : "검증에 실패했습니다");
     } finally {
+      if (!trackedAttempt) {
+        trackEvent("verify_attempt", { plan: "trial" });
+      }
       setPending(false);
     }
   }
@@ -196,6 +228,7 @@ export function VerifyPanel({
         </label>
         <textarea
           id="translation"
+          data-clarity-mask="true"
           value={translation}
           onChange={(e) => {
             setTranslation(e.target.value);
@@ -248,6 +281,9 @@ export function VerifyPanel({
           </p>
           <a
             href="/account#pricing"
+            onClick={() =>
+              trackEvent("checkout_click", { source: "verify_quota" })
+            }
             className="inline-flex items-center justify-center rounded-2xl bg-foreground px-4 py-2 text-[14px] font-semibold text-white transition-colors duration-100 hover:bg-accent"
           >
             Pro로 업그레이드

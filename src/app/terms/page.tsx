@@ -3,9 +3,18 @@ import Link from "next/link";
 import { LegalPageShell } from "@/components/LegalPageShell";
 import { SERVICE_NAME, SUPPORT_EMAIL } from "@/lib/site";
 
+const TITLE = `이용약관 - ${SERVICE_NAME}`;
+const DESCRIPTION = `${SERVICE_NAME} 서비스 이용약관`;
+
 export const metadata: Metadata = {
-  title: `이용약관 - ${SERVICE_NAME}`,
-  description: `${SERVICE_NAME} 서비스 이용약관`,
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: "/terms" },
+  openGraph: {
+    title: TITLE,
+    description: DESCRIPTION,
+    url: "/terms",
+  },
 };
 
 export default function TermsPage() {

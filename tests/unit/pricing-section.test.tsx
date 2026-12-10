@@ -5,6 +5,8 @@ import { PricingSection } from "@/components/PricingSection";
 
 afterEach(() => {
   cleanup();
+  delete window.gtag;
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -75,5 +77,63 @@ describe("PricingSection", () => {
 
     fireEvent.click(freeCta);
     expect(onStartFree).toHaveBeenCalledTimes(1);
+  });
+
+  it("tracks pricing_view once on intersection, pricing_interval_toggle on change, and checkout_click", () => {
+    const gtag = vi.fn();
+    window.gtag = gtag;
+
+    let observerCallback: IntersectionObserverCallback | null = null;
+    const disconnect = vi.fn();
+    const observe = vi.fn();
+    class MockIntersectionObserver {
+      constructor(cb: IntersectionObserverCallback) {
+        observerCallback = cb;
+      }
+      observe = observe;
+      disconnect = disconnect;
+      unobserve = vi.fn();
+      takeRecords = vi.fn(() => []);
+      root = null;
+      rootMargin = "";
+      thresholds = [0.2];
+    }
+    vi.stubGlobal("IntersectionObserver", MockIntersectionObserver);
+
+    render(<PricingSection />);
+    expect(observe).toHaveBeenCalledTimes(1);
+
+    // Non-intersecting callback does not trigger pricing_view
+    observerCallback!(
+      [{ isIntersecting: false } as IntersectionObserverEntry],
+      {} as IntersectionObserver
+    );
+    expect(gtag).not.toHaveBeenCalled();
+
+    // First intersecting callback triggers pricing_view once and disconnects
+    observerCallback!(
+      [{ isIntersecting: true } as IntersectionObserverEntry],
+      {} as IntersectionObserver
+    );
+    expect(gtag).toHaveBeenCalledWith("event", "pricing_view");
+    expect(disconnect).toHaveBeenCalledTimes(1);
+
+    // Clicking already-selected "연간" does not fire toggle event
+    fireEvent.click(screen.getByRole("button", { name: /연간/ }));
+    expect(gtag).toHaveBeenCalledTimes(1);
+
+    // Toggling to month and back to year tracks pricing_interval_toggle
+    fireEvent.click(screen.getByRole("button", { name: "월간" }));
+    expect(gtag).toHaveBeenCalledWith("event", "pricing_interval_toggle", {
+      interval: "month",
+    });
+
+    fireEvent.click(
+      screen.getByRole("link", { name: "Pro 시작하기" })
+    );
+    expect(gtag).toHaveBeenCalledWith("event", "checkout_click", {
+      interval: "month",
+      source: "pricing",
+    });
   });
 });

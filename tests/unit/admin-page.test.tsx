@@ -335,6 +335,22 @@ describe("AdminUsersClient & ManualProDialog", () => {
 
     expect(within(table).getByText("무료유저")).toBeInTheDocument();
     expect(within(table).getByText("2026년 12월 5일")).toBeInTheDocument();
+
+    // Clarity PII masking on admin table, search box, and dialog summary
+    expect(
+      within(table).getByText("polar@example.com").closest("td")
+    ).toHaveAttribute("data-clarity-mask", "true");
+    expect(screen.getByRole("searchbox", { name: "유저 검색" })).toHaveAttribute(
+      "data-clarity-mask",
+      "true"
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "폴라유저 수동 Pro 관리" })
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).getByText("polar@example.com").closest("div")
+    ).toHaveAttribute("data-clarity-mask", "true");
   });
 
   it("filters by plan tabs, searches by query, and paginates", async () => {

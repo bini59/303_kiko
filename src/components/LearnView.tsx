@@ -9,7 +9,7 @@ import { ScriptPanel } from "./ScriptPanel";
 import { PlaybackControls } from "./PlaybackControls";
 import { GracePeriodBanner } from "./GracePeriodBanner";
 import { VideoInfo, TranscriptEntry } from "@/lib/youtube/types";
-import { UsageInfo, isUsageInfo } from "@/lib/quota-types";
+import { QuotaErrorCode, UsageInfo, isUsageInfo } from "@/lib/quota-types";
 
 interface LearnViewProps {
   videoId: string;
@@ -47,6 +47,7 @@ export function LearnView({
   const [loginUrl, setLoginUrl] = useState<string | null>(null);
   const [graceUntil, setGraceUntil] = useState<string | null>(null);
   const usageUpdatedByVerifyRef = useRef(false);
+  const lastTrackedQuotaCodeRef = useRef<QuotaErrorCode | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -154,6 +155,7 @@ export function LearnView({
               usage={usage}
               loginUrl={loginUrl}
               onUsageChange={handleUsageChange}
+              trackedQuotaCodeRef={lastTrackedQuotaCodeRef}
             />
           )}
         </aside>

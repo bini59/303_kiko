@@ -3,9 +3,18 @@ import Link from "next/link";
 import { LegalPageShell } from "@/components/LegalPageShell";
 import { SERVICE_NAME, SUPPORT_EMAIL } from "@/lib/site";
 
+const TITLE = `환불정책 - ${SERVICE_NAME}`;
+const DESCRIPTION = `${SERVICE_NAME} 구독 결제·해지 및 환불정책`;
+
 export const metadata: Metadata = {
-  title: `환불정책 - ${SERVICE_NAME}`,
-  description: `${SERVICE_NAME} 구독 결제·해지 및 환불정책`,
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: "/refund" },
+  openGraph: {
+    title: TITLE,
+    description: DESCRIPTION,
+    url: "/refund",
+  },
 };
 
 export default function RefundPage() {

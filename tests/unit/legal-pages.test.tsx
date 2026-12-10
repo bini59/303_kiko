@@ -36,6 +36,8 @@ describe("Legal pages", () => {
     expect(container.textContent).toContain("LLM");
     expect(container.textContent).toContain("Polar");
     expect(container.textContent).toContain("Google Analytics 4");
+    expect(container.textContent).toContain("Microsoft Clarity");
+    expect(container.textContent).toContain("마스킹");
     expect(container.textContent).toContain("탈퇴");
     expect(container.textContent).toContain("localStorage");
     expect(screen.getAllByRole("link", { name: "support@bini59.dev" }).length).toBeGreaterThan(0);
