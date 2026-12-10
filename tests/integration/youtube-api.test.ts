@@ -6,16 +6,16 @@ vi.mock('@/lib/youtube/client', () => ({
   fetchVideoInfo: vi.fn(),
 }))
 
-vi.mock('@/lib/youtube/transcript', () => ({
-  fetchTranscript: vi.fn(),
+vi.mock('@/lib/youtube/transcript-cache', () => ({
+  getTranscript: vi.fn(),
 }))
 
 import { GET } from '@/app/api/youtube/route'
 import { fetchVideoInfo } from '@/lib/youtube/client'
-import { fetchTranscript } from '@/lib/youtube/transcript'
+import { getTranscript } from '@/lib/youtube/transcript-cache'
 
 const mockFetchVideoInfo = vi.mocked(fetchVideoInfo)
-const mockFetchTranscript = vi.mocked(fetchTranscript)
+const mockFetchTranscript = vi.mocked(getTranscript)
 
 describe('GET /api/youtube', () => {
   beforeEach(() => {
@@ -60,5 +60,26 @@ describe('GET /api/youtube', () => {
     const response = await GET(request)
 
     expect(response.status).toBe(500)
+  })
+
+  it('returns 200 with empty transcript and transcriptError when only transcript fails', async () => {
+    mockFetchVideoInfo.mockResolvedValueOnce({
+      id: 'testId',
+      title: 'Test',
+      channelTitle: 'Channel',
+      thumbnail: 'https://img.youtube.com/thumb.jpg',
+      duration: 'PT5M',
+    })
+
+    mockFetchTranscript.mockRejectedValueOnce(new Error('자막 추출 실패'))
+
+    const request = new NextRequest('http://localhost:3000/api/youtube?videoId=testId')
+    const response = await GET(request)
+    const data = await response.json()
+
+    expect(response.status).toBe(200)
+    expect(data.info.id).toBe('testId')
+    expect(data.transcript).toEqual([])
+    expect(data.transcriptError).toBe('자막 추출 실패')
   })
 })

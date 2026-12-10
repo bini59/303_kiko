@@ -1,17 +1,19 @@
 {
   "name": "kiko",
-  "version": "0.1.0",
+  "version": "1.2.4",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -p 30300",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -p 30300",
     "lint": "next lint",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@next/third-parties": "14.2.35",
+    "lucide-react": "^1.23.0",
     "next": "14.2.35",
     "react": "^18",
     "react-dom": "^18"
@@ -21,7 +23,7 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",
-    "@types/node": "^20",
+    "@types/node": "^22",
     "@types/react": "^18",
     "@types/react-dom": "^18",
     "@types/youtube": "^0.1.2",
@@ -33,5 +35,6 @@
     "tailwindcss": "^3.4.1",
     "typescript": "^5",
     "vitest": "^4.0.18"
-  }
+  },
+  "packageManager": "pnpm@10.7.1"
 }

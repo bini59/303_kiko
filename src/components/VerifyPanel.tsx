@@ -1,122 +1,61 @@
 "use client";
 
-import { useState, FormEvent } from "react";
+import { useState } from "react";
+import { TranscriptEntry } from "@/lib/youtube/types";
+import { VerifyResult, isVerifyResult } from "@/lib/llm/types";
+import { saveRecord } from "@/lib/history/storage";
 import { Card } from "./ui/Card";
 import { Button } from "./ui/Button";
-import { Input } from "./ui/Input";
-import { VerifyResult } from "@/lib/llm/types";
 
-interface VerifyPanelProps {
-  selectedText: string;
-  apiKey: string;
-}
-
-export function VerifyPanel({ selectedText, apiKey }: VerifyPanelProps) {
+export function VerifyPanel({ videoId, entry }: { videoId: string; entry: TranscriptEntry }) {
   const [translation, setTranslation] = useState("");
   const [result, setResult] = useState<VerifyResult | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
-  const handleVerify = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!selectedText || !translation) return;
-
-    if (!apiKey) {
-      setError("OpenAI API Key를 먼저 입력해주세요");
-      return;
-    }
-
-    setLoading(true);
+  async function verify(event: React.FormEvent) {
+    event.preventDefault();
+    if (pending || !translation.trim()) return;
+    setPending(true);
     setError("");
     setResult(null);
-
+    const userTranslation = translation.trim();
     try {
       const response = await fetch("/api/verify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          japanese: selectedText,
-          userTranslation: translation,
-          apiKey,
-        }),
+        body: JSON.stringify({ japanese: entry.text, userTranslation }),
       });
-
       const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || "검증 요청 실패");
-      }
+      if (!response.ok) throw new Error(data?.error || "검증에 실패했습니다");
+      if (!isVerifyResult(data)) throw new Error("검증 응답 형식이 올바르지 않습니다");
+      saveRecord({ videoId, entry: { ...entry }, userTranslation, result: data });
       setResult(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "알 수 없는 오류");
+      setError(err instanceof Error ? err.message : "검증에 실패했습니다");
     } finally {
-      setLoading(false);
+      setPending(false);
     }
-  };
-
-  const getScoreColor = (score: number): string => {
-    if (score >= 80) return "text-green-600";
-    if (score >= 50) return "text-yellow-600";
-    return "text-accent";
-  };
+  }
 
   return (
-    <Card decoration="tape">
-      <h3 className="font-heading text-lg text-foreground mb-3">번역 검증</h3>
-
-      {selectedText ? (
-        <>
-          <div className="mb-3 p-3 bg-muted/30 rounded-lg">
-            <p className="font-body text-sm text-foreground/60">선택된 문장</p>
-            <p className="font-body text-base text-foreground">{selectedText}</p>
-          </div>
-
-          <form onSubmit={handleVerify} className="space-y-3">
-            <Input
-              placeholder="한국어 번역을 입력하세요"
-              value={translation}
-              onChange={(e) => setTranslation(e.target.value)}
-            />
-            <Button type="submit" disabled={loading || !translation}>
-              {loading ? "검증 중..." : "번역 검증"}
-            </Button>
-          </form>
-
-          {error && (
-            <p className="mt-3 font-body text-sm text-accent">{error}</p>
-          )}
-
-          {result && (
-            <div className="mt-4 space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="font-heading text-lg">점수:</span>
-                <span
-                  className={`font-heading text-2xl ${getScoreColor(result.score)}`}
-                >
-                  {result.score}점
-                </span>
-              </div>
-              {!result.isCorrect && (
-                <div className="p-3 bg-secondary/5 rounded-lg">
-                  <p className="font-body text-sm text-foreground/60">
-                    추천 번역
-                  </p>
-                  <p className="font-body text-base text-secondary">
-                    {result.correctedTranslation}
-                  </p>
-                </div>
-              )}
-              <p className="font-body text-sm text-foreground/80">
-                {result.explanation}
-              </p>
-            </div>
-          )}
-        </>
-      ) : (
-        <p className="font-body text-foreground/50">
-          스크립트에서 문장을 클릭하면 번역을 검증할 수 있습니다
-        </p>
-      )}
+    <Card className="space-y-3">
+      <h2 className="font-heading font-extrabold text-[16.5px]">번역 검증</h2>
+      <p className="text-sm text-muted">자막을 클릭해 번역할 문장을 선택하세요.</p>
+      <p>{entry.text}</p>
+      <form onSubmit={verify} className="space-y-3">
+        <label htmlFor="translation" className="block text-sm text-muted">내 번역</label>
+        <textarea id="translation" value={translation} onChange={(e) => { setTranslation(e.target.value); setResult(null); }}
+          disabled={pending} required rows={3}
+          className="w-full rounded-2xl border border-line p-3 bg-card focus:ring-2 focus:ring-accent/40" />
+        <Button type="submit" disabled={pending || !translation.trim()}>{pending ? "검증 중…" : "검증하기"}</Button>
+      </form>
+      {error && <p role="alert" className="text-accent">{error}</p>}
+      {result && <div role="status" className="space-y-2 text-sm">
+        <p className="font-bold">{result.isCorrect ? "정답" : "오답"} · {result.score}점</p>
+        <p>추천 번역: {result.correctedTranslation}</p>
+        <p className="text-muted">{result.explanation}</p>
+      </div>}
     </Card>
   );
 }
