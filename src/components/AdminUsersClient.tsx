@@ -375,7 +375,7 @@ export function AdminUsersClient({
                 className="text-emerald-700 shrink-0"
                 aria-hidden="true"
               />
-              <span>{statusMessage}</span>
+              <span data-clarity-mask="true">{statusMessage}</span>
             </div>
             <button
               type="button"
@@ -429,6 +429,7 @@ export function AdminUsersClient({
                 <input
                   type="search"
                   aria-label="유저 검색"
+                  data-clarity-mask="true"
                   value={searchInput}
                   onChange={(event) => handleSearchChange(event.target.value)}
                   placeholder="이메일, 이름 또는 사용자 ID 검색"
@@ -548,7 +549,7 @@ export function AdminUsersClient({
                         key={user.authUserId}
                         className="hover:bg-chip/35 transition-colors duration-100"
                       >
-                        <td className="px-5 py-4 align-middle">
+                        <td data-clarity-mask="true" className="px-5 py-4 align-middle">
                           <div className="space-y-0.5 min-w-[180px]">
                             <p className="font-heading font-bold text-foreground">
                               {user.name || "(이름 없음)"}

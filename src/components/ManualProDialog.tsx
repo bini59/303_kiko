@@ -159,7 +159,10 @@ export function ManualProDialog({
           </button>
         </div>
 
-        <div className="rounded-2xl border border-line bg-chip/60 p-3.5 space-y-2 text-[13.5px]">
+        <div
+          data-clarity-mask="true"
+          className="rounded-2xl border border-line bg-chip/60 p-3.5 space-y-2 text-[13.5px]"
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="font-heading font-bold text-foreground truncate">
               {user.name || "(이름 없음)"}

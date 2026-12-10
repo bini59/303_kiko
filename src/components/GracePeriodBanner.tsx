@@ -6,6 +6,7 @@ export interface GracePeriodBannerProps {
   graceUntil: string | null;
   ctaHref?: string | null;
   ctaLabel?: string;
+  onCtaClick?: () => void;
   message?: string;
   className?: string;
 }
@@ -14,6 +15,7 @@ export function GracePeriodBanner({
   graceUntil,
   ctaHref,
   ctaLabel = "구독 갱신하기",
+  onCtaClick,
   message,
   className = "",
 }: GracePeriodBannerProps) {
@@ -48,11 +50,11 @@ export function GracePeriodBanner({
 
       {ctaHref ? (
         ctaHref.startsWith("/api/") ? (
-          <a href={ctaHref} className={ctaClasses}>
+          <a href={ctaHref} onClick={onCtaClick} className={ctaClasses}>
             {ctaLabel}
           </a>
         ) : (
-          <Link href={ctaHref} className={ctaClasses}>
+          <Link href={ctaHref} onClick={onCtaClick} className={ctaClasses}>
             {ctaLabel}
           </Link>
         )

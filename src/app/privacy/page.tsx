@@ -2,9 +2,18 @@ import type { Metadata } from "next";
 import { LegalPageShell } from "@/components/LegalPageShell";
 import { SERVICE_NAME, SUPPORT_EMAIL } from "@/lib/site";
 
+const TITLE = `개인정보처리방침 - ${SERVICE_NAME}`;
+const DESCRIPTION = `${SERVICE_NAME} 개인정보처리방침`;
+
 export const metadata: Metadata = {
-  title: `개인정보처리방침 - ${SERVICE_NAME}`,
-  description: `${SERVICE_NAME} 개인정보처리방침`,
+  title: TITLE,
+  description: DESCRIPTION,
+  alternates: { canonical: "/privacy" },
+  openGraph: {
+    title: TITLE,
+    description: DESCRIPTION,
+    url: "/privacy",
+  },
 };
 
 export default function PrivacyPage() {
@@ -57,6 +66,9 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Google Analytics 4 (GA4)</strong>: 서비스 방문 및 사용 통계 분석을 위해 Google Analytics 4가 사용될 수 있습니다.
+          </li>
+          <li>
+            <strong>Microsoft Clarity</strong>: 서비스 이용 흐름 개선을 위해 세션 행동 분석(히트맵·세션 리플레이) 도구인 Microsoft Clarity가 사용될 수 있습니다. 계정 정보(이름·이메일 등)와 번역 입력창 등 개인정보가 포함될 수 있는 영역은 마스킹 처리되어 기록되지 않습니다.
           </li>
         </ul>
       </section>

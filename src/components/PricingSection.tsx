@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
+import { trackEvent } from "@/lib/analytics";
 import { Card } from "./ui/Card";
 import { Button } from "./ui/Button";
 
@@ -27,6 +28,42 @@ const PRO_FEATURES = [
 
 export function PricingSection({ onStartFree }: PricingSectionProps) {
   const [interval, setInterval] = useState<BillingInterval>("year");
+  const sectionRef = useRef<HTMLElement>(null);
+  const hasTrackedViewRef = useRef(false);
+
+  useEffect(() => {
+    if (
+      hasTrackedViewRef.current ||
+      !sectionRef.current ||
+      typeof IntersectionObserver === "undefined"
+    ) {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          if (!hasTrackedViewRef.current) {
+            hasTrackedViewRef.current = true;
+            trackEvent("pricing_view");
+          }
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.2 }
+    );
+
+    observer.observe(sectionRef.current);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
+  const handleIntervalChange = (next: BillingInterval) => {
+    if (next === interval) return;
+    setInterval(next);
+    trackEvent("pricing_interval_toggle", { interval: next });
+  };
 
   const handleStartFree = () => {
     if (onStartFree) {
@@ -37,7 +74,11 @@ export function PricingSection({ onStartFree }: PricingSectionProps) {
   };
 
   return (
-    <section id="pricing" className="scroll-mt-20 px-5 pb-24">
+    <section
+      id="pricing"
+      ref={sectionRef}
+      className="scroll-mt-20 px-5 pb-24"
+    >
       <div className="max-w-[760px] mx-auto">
         <div className="text-center mb-8">
           <h2 className="font-heading text-2xl md:text-3xl font-extrabold -tracking-[0.02em] text-foreground">
@@ -55,7 +96,7 @@ export function PricingSection({ onStartFree }: PricingSectionProps) {
             <button
               type="button"
               aria-pressed={interval === "month"}
-              onClick={() => setInterval("month")}
+              onClick={() => handleIntervalChange("month")}
               className={`min-h-10 px-4 py-1.5 rounded-xl text-[14px] font-semibold transition-colors duration-100 cursor-pointer ${
                 interval === "month"
                   ? "bg-foreground text-white"
@@ -67,7 +108,7 @@ export function PricingSection({ onStartFree }: PricingSectionProps) {
             <button
               type="button"
               aria-pressed={interval === "year"}
-              onClick={() => setInterval("year")}
+              onClick={() => handleIntervalChange("year")}
               className={`inline-flex items-center gap-2 min-h-10 px-4 py-1.5 rounded-xl text-[14px] font-semibold transition-colors duration-100 cursor-pointer ${
                 interval === "year"
                   ? "bg-foreground text-white"
@@ -181,6 +222,9 @@ export function PricingSection({ onStartFree }: PricingSectionProps) {
             <div className="mt-8">
               <a
                 href={`/api/billing/checkout?interval=${interval}`}
+                onClick={() =>
+                  trackEvent("checkout_click", { interval, source: "pricing" })
+                }
                 className="w-full min-h-12 inline-flex items-center justify-center rounded-2xl bg-foreground px-6 py-3 text-[15px] font-semibold text-white transition-colors duration-100 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               >
                 Pro 시작하기

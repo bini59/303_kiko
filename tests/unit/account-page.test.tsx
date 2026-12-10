@@ -127,6 +127,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  delete window.gtag;
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -679,5 +680,78 @@ describe("AccountPage & AccountClient", () => {
     render(<AccountClient />);
     await screen.findByText("로그인 기능이 설정되지 않았습니다");
     expect(screen.queryByRole("button", { name: "다시 시도" })).not.toBeInTheDocument();
+  });
+
+  it("tracks checkout_success once, checkout_click on account CTAs (not portal), and masks account PII", async () => {
+    const gtag = vi.fn();
+    window.gtag = gtag;
+
+    setupFetchMock({
+      billing: () => jsonResponse(makeBilling()),
+    });
+
+    const { unmount } = render(<AccountClient />);
+    const emailEl = await screen.findByText("taro@example.com");
+    expect(emailEl.closest("dl")).toHaveAttribute("data-clarity-mask", "true");
+    expect(gtag).not.toHaveBeenCalledWith("event", "checkout_success");
+
+    fireEvent.click(screen.getByRole("link", { name: "월간 Pro ($5/월)" }));
+    expect(gtag).toHaveBeenCalledWith("event", "checkout_click", {
+      interval: "month",
+      source: "account",
+    });
+
+    fireEvent.click(
+      screen.getByRole("link", { name: "연간 Pro ($49/년 · 약 18% 할인)" })
+    );
+    expect(gtag).toHaveBeenCalledWith("event", "checkout_click", {
+      interval: "year",
+      source: "account",
+    });
+    unmount();
+
+    gtag.mockClear();
+    setupFetchMock({
+      billing: () =>
+        jsonResponse(
+          makeBilling({
+            effectivePlan: "pro_grace",
+            status: "revoked",
+            source: "polar",
+            graceUntil: "2026-12-22T00:00:00.000Z",
+            expiresAt: "2026-12-22T00:00:00.000Z",
+            isPro: true,
+            usage: {
+              plan: "pro_grace",
+              used: 3,
+              limit: null,
+              remaining: null,
+              resetAt: "2027-01-01T00:00:00.000Z",
+            },
+          })
+        ),
+    });
+
+    render(<AccountClient initialCheckoutSuccess />);
+    await waitFor(() => {
+      expect(gtag).toHaveBeenCalledWith("event", "checkout_success");
+    });
+    expect(
+      gtag.mock.calls.filter(
+        ([action, name]) => action === "event" && name === "checkout_success"
+      )
+    ).toHaveLength(1);
+
+    fireEvent.click(await screen.findByRole("link", { name: "구독 갱신하기" }));
+    expect(gtag).toHaveBeenCalledWith("event", "checkout_click", {
+      interval: "month",
+      source: "account",
+    });
+
+    const callsBeforePortal = gtag.mock.calls.length;
+    fireEvent.click(
+      screen.getByRole("link", { name: "구독 관리 (Polar 포털)" })
+    );
+    expect(gtag).toHaveBeenCalledTimes(callsBeforePortal);
   });
 });

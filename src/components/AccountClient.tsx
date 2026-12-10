@@ -23,6 +23,7 @@ import {
   type MembershipResponse,
 } from "@/lib/billing-types";
 import { SUPPORT_EMAIL } from "@/lib/site";
+import { trackEvent } from "@/lib/analytics";
 import { GracePeriodBanner } from "./GracePeriodBanner";
 import { KIKO_AUTH_REFRESH_EVENT } from "./Header";
 import { WithdrawConfirmDialog } from "./WithdrawConfirmDialog";
@@ -121,6 +122,15 @@ export function AccountClient({
 
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
+  const checkoutSuccessTrackedRef = useRef(false);
+
+  useEffect(() => {
+    if (!initialCheckoutSuccess || checkoutSuccessTrackedRef.current) {
+      return;
+    }
+    checkoutSuccessTrackedRef.current = true;
+    trackEvent("checkout_success");
+  }, [initialCheckoutSuccess]);
 
   const clearPollTimer = useCallback(() => {
     if (pollTimerRef.current !== null) {
@@ -807,6 +817,17 @@ export function AccountClient({
                       : "/api/billing/portal"
                 }
                 ctaLabel="구독 갱신하기"
+                onCtaClick={
+                  pageState.billing.status === "revoked" &&
+                  pageState.billing.source !== "manual" &&
+                  pageState.billing.billingConfigured
+                    ? () =>
+                        trackEvent("checkout_click", {
+                          interval: "month",
+                          source: "account",
+                        })
+                    : undefined
+                }
               />
             )}
 
@@ -832,7 +853,10 @@ export function AccountClient({
                 )}
               </div>
 
-              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-line bg-background/60 p-4">
+              <dl
+                data-clarity-mask="true"
+                className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-line bg-background/60 p-4"
+              >
                 <div>
                   <dt className="text-[12px] font-semibold uppercase tracking-[0.04em] text-faint">
                     이름
@@ -956,12 +980,24 @@ export function AccountClient({
                     <div className="flex flex-col sm:flex-row gap-2.5">
                       <a
                         href="/api/billing/checkout?interval=month"
+                        onClick={() =>
+                          trackEvent("checkout_click", {
+                            interval: "month",
+                            source: "account",
+                          })
+                        }
                         className={SECONDARY_LINK_CLASS}
                       >
                         월간 Pro ($5/월)
                       </a>
                       <a
                         href="/api/billing/checkout?interval=year"
+                        onClick={() =>
+                          trackEvent("checkout_click", {
+                            interval: "year",
+                            source: "account",
+                          })
+                        }
                         className={PRIMARY_LINK_CLASS}
                       >
                         연간 Pro ($49/년 · 약 18% 할인)
@@ -1032,12 +1068,24 @@ export function AccountClient({
                             <>
                               <a
                                 href="/api/billing/checkout?interval=month"
+                                onClick={() =>
+                                  trackEvent("checkout_click", {
+                                    interval: "month",
+                                    source: "account",
+                                  })
+                                }
                                 className={SECONDARY_LINK_CLASS}
                               >
                                 월간 Pro 다시 구독 ($5/월)
                               </a>
                               <a
                                 href="/api/billing/checkout?interval=year"
+                                onClick={() =>
+                                  trackEvent("checkout_click", {
+                                    interval: "year",
+                                    source: "account",
+                                  })
+                                }
                                 className={SECONDARY_LINK_CLASS}
                               >
                                 연간 Pro 다시 구독 ($49/년)
