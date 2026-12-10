@@ -1,9 +1,15 @@
 import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { NextRequest, NextResponse } from "next/server";
+import {
+  getSubscriptionRow,
+  resolveEffectiveSubscription,
+  type SubscriptionRow,
+} from "./billing";
 import { getDb, runInTransaction } from "./db";
 import type { QuotaErrorCode, UsageInfo, UsagePlan } from "./quota-types";
 
+export type { SubscriptionRow } from "./billing";
 export type { QuotaErrorCode, UsageInfo, UsagePlan, VerifyUsageResponse } from "./quota-types";
 
 export const DEFAULT_TRIAL_VERIFY_LIMIT = 3;
@@ -97,62 +103,11 @@ export function getNextMonthResetAt(now: Date = new Date()): string {
   ).toISOString();
 }
 
-export interface SubscriptionRow {
-  plan: string;
-  status: string;
-  current_period_end: string | null;
-  grace_until: string | null;
-}
-
 export function resolveUserPlan(
   row: SubscriptionRow | null | undefined,
   now: Date = new Date()
 ): Exclude<UsagePlan, "trial"> {
-  if (!row) return "free";
-
-  const nowMs = now.getTime();
-  const periodEndMs = row.current_period_end
-    ? Date.parse(row.current_period_end)
-    : Number.NaN;
-  const graceUntilMs = row.grace_until
-    ? Date.parse(row.grace_until)
-    : Number.NaN;
-
-  const hasActivePeriod =
-    Number.isFinite(periodEndMs) && periodEndMs > nowMs;
-  const hasActiveGrace = Number.isFinite(graceUntilMs) && graceUntilMs > nowMs;
-
-  if (row.status === "revoked") {
-    return "free";
-  }
-
-  if (row.status === "pro_grace") {
-    return row.plan === "pro" && hasActiveGrace ? "pro_grace" : "free";
-  }
-
-  if (row.plan === "pro") {
-    if (row.status === "active" || row.status === "trialing") {
-      if (row.current_period_end == null || hasActivePeriod) {
-        return "pro";
-      }
-      if (hasActiveGrace) {
-        return "pro_grace";
-      }
-      return "free";
-    }
-
-    if (row.status === "canceled") {
-      if (hasActivePeriod) return "pro";
-      if (hasActiveGrace) return "pro_grace";
-      return "free";
-    }
-
-    if (hasActiveGrace) {
-      return "pro_grace";
-    }
-  }
-
-  return "free";
+  return resolveEffectiveSubscription(row, now).plan;
 }
 
 function formatQuotaError(code: QuotaErrorCode, limit: number): string {
@@ -160,17 +115,6 @@ function formatQuotaError(code: QuotaErrorCode, limit: number): string {
     return `무료 체험 횟수(${limit}회)를 모두 사용했습니다. 로그인하면 매월 무료로 번역 검증을 계속 이용할 수 있습니다.`;
   }
   return `이번 달 무료 번역 검증 횟수(${limit}회)를 모두 사용했습니다. Pro 플랜으로 업그레이드하면 무제한으로 이용할 수 있습니다.`;
-}
-
-function readSubscriptionRow(
-  db: DatabaseSync,
-  authUserId: string
-): SubscriptionRow | undefined {
-  return db
-    .prepare(
-      "SELECT plan, status, current_period_end, grace_until FROM subscription WHERE auth_user_id = ?"
-    )
-    .get(authUserId) as SubscriptionRow | undefined;
 }
 
 function readUsageCount(
@@ -210,7 +154,7 @@ export function getUserUsage(
 ): UsageInfo {
   const monthKey = getMonthKey(now);
   const resetAt = getNextMonthResetAt(now);
-  const subRow = readSubscriptionRow(database, authUserId);
+  const subRow = getSubscriptionRow(authUserId, database);
   const plan = resolveUserPlan(subRow, now);
   const limit = plan === "free" ? getFreeMonthlyVerifyLimit() : null;
   const used = readUsageCount(database, authUserId, monthKey);
@@ -227,7 +171,7 @@ export function reserveUserQuota(
   const resetAt = getNextMonthResetAt(now);
 
   const reserved = runInTransaction((db) => {
-    const subRow = readSubscriptionRow(db, authUserId);
+    const subRow = getSubscriptionRow(authUserId, db);
     const plan = resolveUserPlan(subRow, now);
     const limit = plan === "free" ? getFreeMonthlyVerifyLimit() : null;
     const currentCount = readUsageCount(db, authUserId, monthKey);

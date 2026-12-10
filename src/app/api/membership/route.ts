@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SID_COOKIE, forgetSid } from "@/lib/auth";
+import { cancelActivePolarSubscription } from "@/lib/billing";
 import { runInTransaction } from "@/lib/db";
 import { getAuthEnv, isAuthConfigured } from "@/lib/env";
 import {
@@ -194,6 +195,7 @@ export async function POST(req: NextRequest) {
         }
 
         fenceMembership(userId, owner);
+        await cancelActivePolarSubscription(userId);
         await runBeforeUserDeleteHooks(userId);
         const activeUserId = userId;
         const activeOwner = owner;

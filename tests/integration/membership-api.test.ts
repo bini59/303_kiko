@@ -3,8 +3,16 @@ import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET as getMembership, POST as postMembership } from "@/app/api/membership/route";
 import { clearSidCache } from "@/lib/auth";
-import { openDatabase, resetDb, setDbForTest } from "@/lib/db";
-import { isMembershipBlocked, pendingRejoin, prepareRejoin, claimMembership, releaseMembership } from "@/lib/membership";
+import { getSubscriptionRow, setPolarClientForTest } from "@/lib/billing";
+import { getDb, openDatabase, resetDb, setDbForTest } from "@/lib/db";
+import {
+  claimMembership,
+  isMembershipBlocked,
+  pendingRejoin,
+  prepareRejoin,
+  releaseMembership,
+  syncKikoDeletions,
+} from "@/lib/membership";
 import { getAuthProfile, registerBeforeUserDeleteHook, upsertAuthProfile } from "@/lib/users";
 
 function makeMembershipPost(body: unknown, headers: Record<string, string> = {}) {
@@ -36,6 +44,7 @@ describe("membership API routes (/api/membership)", () => {
 
   afterEach(() => {
     clearSidCache();
+    setPolarClientForTest(null);
     setDbForTest(null);
     resetDb();
     vi.unstubAllGlobals();
@@ -278,5 +287,135 @@ describe("membership API routes (/api/membership)", () => {
     );
     expect(res.status).toBe(409);
     expect(isMembershipBlocked("u-susp")).toBe(false);
+  });
+
+  it("POST /api/membership withdraw revokes active Polar subscription before local deletion and preserves data if Polar fails", async () => {
+    upsertAuthProfile({ authUserId: "u1", email: "u1@example.com", name: "U1" });
+    getDb()
+      .prepare(
+        "INSERT INTO subscription (auth_user_id, polar_customer_id, polar_subscription_id, plan, status, current_period_end) VALUES ('u1', 'cus_1', 'sub_1', 'pro', 'active', '2027-01-01T00:00:00.000Z')"
+      )
+      .run();
+
+    const revokeMock = vi.fn(async () => ({ id: "sub_1", status: "canceled" }));
+    setPolarClientForTest({
+      checkouts: { create: vi.fn(async () => ({ url: "https://polar.sh/c" })) },
+      customerSessions: {
+        create: vi.fn(async () => ({ customerPortalUrl: "https://polar.sh/p" })),
+      },
+      subscriptions: { revoke: revokeMock },
+    });
+
+    const identityActive = {
+      userId: "u1",
+      clientId: "kiko",
+      state: "active",
+      version: 1,
+      cleanupId: null,
+      cleanupPending: false,
+      purpose: "membership-lifecycle",
+    };
+    const withdrawnPending = {
+      userId: "u1",
+      clientId: "kiko",
+      state: "withdrawn",
+      version: 2,
+      cleanupId: "c-1",
+      cleanupPending: true,
+    };
+    const withdrawnIdentity = {
+      ...withdrawnPending,
+      purpose: "membership-lifecycle",
+    };
+    const withdrawnAcked = {
+      ...withdrawnPending,
+      cleanupPending: false,
+    };
+
+    // 1. Polar failure prevents local cleanup and ack
+    revokeMock.mockRejectedValueOnce(new Error("Polar 500"));
+    const failFetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(identityActive), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(identityActive), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(withdrawnPending), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(withdrawnIdentity), { status: 200 }));
+    vi.stubGlobal("fetch", failFetch);
+
+    const failRes = await postMembership(
+      makeMembershipPost({ action: "withdraw", version: 1, consent: true })
+    );
+    expect(failRes.status).toBe(503);
+    expect(getSubscriptionRow("u1")).not.toBeNull();
+    expect(getAuthProfile("u1")).not.toBeNull();
+    expect(failFetch).toHaveBeenCalledTimes(4);
+
+    // 2. Retry succeeds -> revokes Polar subscription, cleans local subscription & profile, acks auth
+    const okFetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(withdrawnIdentity), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(withdrawnIdentity), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(withdrawnIdentity), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(withdrawnAcked), { status: 200 }));
+    vi.stubGlobal("fetch", okFetch);
+
+    const okRes = await postMembership(
+      makeMembershipPost({ action: "cleanup", version: 2, consent: true })
+    );
+    expect(okRes.status).toBe(200);
+    expect(revokeMock).toHaveBeenCalledWith({ id: "sub_1" });
+    expect(getSubscriptionRow("u1")).toBeNull();
+    expect(getAuthProfile("u1")).toBeNull();
+  });
+
+  it("syncKikoDeletions revokes active Polar subscriptions before acking and retries on Polar error", async () => {
+    const db = openDatabase(":memory:");
+    setDbForTest(db);
+    upsertAuthProfile({ authUserId: "u-sync", email: "s@example.com", name: "S" }, db);
+    db.prepare(
+      "INSERT INTO subscription (auth_user_id, polar_customer_id, polar_subscription_id, plan, status) VALUES ('u-sync', 'cus_s', 'sub_s', 'pro', 'active')"
+    ).run();
+
+    const revokeMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Polar unavailable"))
+      .mockResolvedValueOnce({ id: "sub_s" });
+    setPolarClientForTest({
+      checkouts: { create: vi.fn(async () => ({ url: "https://polar.sh/c" })) },
+      customerSessions: {
+        create: vi.fn(async () => ({ customerPortalUrl: "https://polar.sh/p" })),
+      },
+      subscriptions: { revoke: revokeMock },
+    });
+
+    // First sync fails on Polar revoke -> must NOT ack deletion and must preserve local subscription
+    const fetchFail = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ deletions: [{ userId: "u-sync" }] }), { status: 200 })
+      );
+    vi.stubGlobal("fetch", fetchFail);
+    await expect(syncKikoDeletions(db)).rejects.toThrow("Polar unavailable");
+    expect(fetchFail).toHaveBeenCalledTimes(1);
+    expect(isMembershipBlocked("u-sync", db)).toBe(true);
+    expect(getSubscriptionRow("u-sync", db)).not.toBeNull();
+
+    // Second sync succeeds -> revokes Polar, deletes local rows, and acks auth
+    const fetchOk = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ deletions: [{ userId: "u-sync" }] }), { status: 200 })
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchOk);
+
+    expect(await syncKikoDeletions(db)).toBe(1);
+    expect(revokeMock).toHaveBeenCalledTimes(2);
+    expect(revokeMock).toHaveBeenLastCalledWith({ id: "sub_s" });
+    expect(getSubscriptionRow("u-sync", db)).toBeNull();
+    expect(getAuthProfile("u-sync", db)).toBeNull();
+    expect(fetchOk).toHaveBeenCalledTimes(2);
+
+    db.close();
   });
 });

@@ -215,4 +215,44 @@ describe("shared db", () => {
     const cache = new TranscriptCache(shared);
     expect(cache.get("vid-shared")).toEqual(entries);
   });
+
+  it("adds last_event_at column idempotently when migrating an older subscription table", () => {
+    tempDir = mkdtempSync(join(tmpdir(), "kiko-migrate-test-"));
+    const dbPath = join(tempDir, "legacy.db");
+
+    const { DatabaseSync } = process.getBuiltinModule("node:sqlite") as typeof import("node:sqlite");
+    const legacy = new DatabaseSync(dbPath);
+    legacy.exec(`
+      CREATE TABLE subscription (
+        auth_user_id TEXT PRIMARY KEY,
+        polar_customer_id TEXT,
+        polar_subscription_id TEXT,
+        plan TEXT NOT NULL DEFAULT 'free',
+        status TEXT NOT NULL DEFAULT 'free',
+        current_period_end TEXT,
+        grace_until TEXT,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      INSERT INTO subscription (auth_user_id, plan, status) VALUES ('u-old', 'pro', 'active');
+    `);
+    legacy.close();
+
+    const migrated = openDatabase(dbPath);
+    const cols = (
+      migrated.prepare("PRAGMA table_info(subscription)").all() as Array<{
+        name: string;
+      }>
+    ).map((c) => c.name);
+    expect(cols).toContain("last_event_at");
+
+    const row = migrated
+      .prepare("SELECT plan, status, last_event_at FROM subscription WHERE auth_user_id = ?")
+      .get("u-old") as { plan: string; status: string; last_event_at: string | null };
+    expect(row).toEqual({ plan: "pro", status: "active", last_event_at: null });
+    migrated.close();
+
+    // Re-opening again does not fail
+    const reopened = openDatabase(dbPath);
+    reopened.close();
+  });
 });

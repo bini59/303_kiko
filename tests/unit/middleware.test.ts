@@ -160,6 +160,9 @@ describe("middleware", () => {
     const checkout = await middleware(makeRequest("/api/billing/checkout"));
     expect(checkout.status).toBe(503);
 
+    const portal = await middleware(makeRequest("/api/billing/portal"));
+    expect(portal.status).toBe(503);
+
     const api = await middleware(makeRequest("/api/me"));
     expect(api.status).toBe(503);
     expect(await api.json()).toEqual({ error: "auth not configured" });
@@ -187,6 +190,12 @@ describe("middleware", () => {
     );
     expect(checkoutAnon.status).toBe(307);
     expect(checkoutAnon.headers.get("location")).toContain(
+      "https://auth.bini59.dev/login"
+    );
+
+    const portalAnon = await middleware(makeRequest("/api/billing/portal"));
+    expect(portalAnon.status).toBe(307);
+    expect(portalAnon.headers.get("location")).toContain(
       "https://auth.bini59.dev/login"
     );
 

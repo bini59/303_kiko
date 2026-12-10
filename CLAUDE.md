@@ -31,6 +31,7 @@
 - 자막 캐시: 공용 DB를 사용하는 `TranscriptCache`에 `videoId` 키로 저장, 캐시 우선 조회.
 - 인증·멤버십: `321_auth` SSO 연동(`src/lib/env.ts`, `src/lib/auth.ts`, `src/lib/session.ts`, `src/lib/membership.ts`, `src/lib/users.ts`, `src/middleware.ts`), `/api/me`, `/api/logout`, `/api/membership` 라우트. SSO 미설정 시에도 공개 기능(`/`, `/api/youtube`, `/api/verify`, `/api/verify/usage`)은 정상 동작.
 - 검증 쿼터 (`src/lib/quota.ts`, `src/lib/quota-types.ts`): 비로그인 체험(`TRIAL_VERIFY_LIMIT`, 기본 3회, 서명 `kiko_trial` HttpOnly 쿠키 + 서버 `tid`/IP 버킷), 로그인 Free 월간(`FREE_MONTHLY_VERIFY_LIMIT`, 기본 30회, UTC `YYYY-MM` 기준 SQLite `verify_usage`), Pro/`pro_grace` 무제한(통계 기록). LLM/폭주 실패 시 예약 쿼터 롤백. `/api/verify/usage`로 사용량 조회.
+- 구독·결제 (`src/lib/billing.ts`, `@polar-sh/sdk`): Polar Pro 월간/연간 Checkout(`GET /api/billing/checkout`), Customer Portal(`GET /api/billing/portal`), 구독 상태 조회(`GET /api/billing/status`), HMAC 검증 웹훅(`POST /api/billing/webhook`, 멱등/순서역전 방어 및 해지/미납/취소 시 7일 `grace_until`). `POLAR_*` 미설정 시 결제 엔드포인트만 503 비활성화. `/api/membership` 탈퇴 및 `syncKikoDeletions`에서 활성 Polar 구독 자동 해지 연동.
 - 자막 동기화: YouTube IFrame API onStateChange + 타임스탬프 매칭
 
 ## 작업 플로우
@@ -65,7 +66,7 @@
 - 판정 응답은 서버/provider/UI/저장 시 구조 검사. 기록 로드 시 잘못된 원소만 제외하고 정상 기록 보존.
 
 ## 테스트 현황
-- 단위/통합 테스트: 23개 파일, 147 테스트
+- 단위/통합 테스트: 25개 파일, 161 테스트
 - E2E 테스트: 1개 파일, 6 테스트
 - 전체 통과 (typecheck + build 포함)
 

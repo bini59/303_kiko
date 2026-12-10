@@ -98,11 +98,22 @@ export function deleteUserDataByAuthId(
   }, database);
 }
 
+export function isMembershipBlocked(
+  authUserId: string,
+  database: DatabaseSync = getDb()
+): boolean {
+  const row = database
+    .prepare("SELECT blocked FROM membership_state WHERE auth_user_id = ?")
+    .get(authUserId) as { blocked: number } | undefined;
+  return Boolean(row?.blocked);
+}
+
 // 탈퇴 차단(blocked=1)을 먼저 기록하고 외부 정리 훅(예: Polar 해지)을 실행한 뒤 로컬 유저 데이터를 삭제한다.
 // 훅이 실패하면 예외를 던져 syncDeletions가 다음 주기에 재시도할 수 있게 한다.
 export async function purgeUserByAuthId(
   authUserId: string,
-  database: DatabaseSync = getDb()
+  database: DatabaseSync = getDb(),
+  beforeDelete?: BeforeUserDeleteHook
 ): Promise<void> {
   database
     .prepare(
@@ -114,6 +125,9 @@ export async function purgeUserByAuthId(
     )
     .run(authUserId);
 
+  if (beforeDelete) {
+    await beforeDelete(authUserId);
+  }
   await runBeforeUserDeleteHooks(authUserId);
   deleteUserDataByAuthId(authUserId, database);
 }
