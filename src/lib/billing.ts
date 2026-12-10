@@ -415,10 +415,12 @@ export function applySubscriptionWebhook(
     }
 
     const existing = getSubscriptionRow(authUserId, db);
+    const existingSource = getSubscriptionSource(existing);
     const sameSubscription =
-      !existing?.polar_subscription_id ||
-      !parsed.polarSubscriptionId ||
-      existing.polar_subscription_id === parsed.polarSubscriptionId;
+      existingSource !== "manual" &&
+      (!existing?.polar_subscription_id ||
+        !parsed.polarSubscriptionId ||
+        existing.polar_subscription_id === parsed.polarSubscriptionId);
 
     let targetStatus: string;
     if (eventType === "subscription.revoked") {
@@ -461,7 +463,7 @@ export function applySubscriptionWebhook(
 
     if (
       existing &&
-      getSubscriptionSource(existing) === "manual" &&
+      existingSource === "manual" &&
       targetStatus !== "active" &&
       targetStatus !== "trialing"
     ) {
@@ -525,8 +527,9 @@ export function applySubscriptionWebhook(
 
     let nextPlan: "pro" | "free" = "free";
     let nextGraceUntil: string | null = null;
-    const nextPeriodEnd =
-      parsed.currentPeriodEnd ?? existing?.current_period_end ?? null;
+    const nextPeriodEnd = sameSubscription
+      ? (parsed.currentPeriodEnd ?? existing?.current_period_end ?? null)
+      : parsed.currentPeriodEnd;
 
     if (targetStatus === "active" || targetStatus === "trialing") {
       nextPlan = "pro";

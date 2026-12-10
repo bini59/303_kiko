@@ -642,4 +642,161 @@ describe("billing domain logic", () => {
 
     db.close();
   });
+
+  it("transitions Manual Pro to Polar Pro on subscription.created without leaking manual period end or treating it as stale", () => {
+    const db = openDatabase(":memory:");
+    setDbForTest(db);
+    const t0 = "2026-12-10T00:00:00.000Z";
+    const t1 = "2026-12-10T01:00:00.000Z";
+    const manualEnd = "2028-01-01T00:00:00.000Z";
+
+    // Manual Pro user with an existing manual current_period_end
+    db.prepare(
+      "INSERT INTO subscription (auth_user_id, polar_subscription_id, plan, status, current_period_end) VALUES ('u-man-active', NULL, 'pro', 'active', ?)"
+    ).run(manualEnd);
+    db.prepare(
+      "INSERT INTO subscription (auth_user_id, polar_subscription_id, plan, status, current_period_end) VALUES ('u-man-trial', NULL, 'pro', 'active', ?)"
+    ).run(manualEnd);
+    db.prepare(
+      "INSERT INTO subscription (auth_user_id, polar_subscription_id, plan, status, current_period_end) VALUES ('u-man-inc', NULL, 'pro', 'active', ?)"
+    ).run(manualEnd);
+    db.prepare(
+      "INSERT INTO subscription (auth_user_id, polar_subscription_id, plan, status) VALUES ('u-free-row', NULL, 'free', 'free')"
+    ).run();
+
+    // 1. subscription.created with status='active' replaces Manual Pro cleanly and clears manual current_period_end if Polar omits it
+    const resActive = applySubscriptionWebhook(
+      "subscription.created",
+      {
+        id: "sub_polar_1",
+        customerId: "cus_polar_1",
+        status: "active",
+        currentPeriodEnd: null,
+        createdAt: t0,
+        modifiedAt: t0,
+        customer: { id: "cus_polar_1", externalId: "u-man-active" },
+      },
+      { database: db }
+    );
+    expect(resActive).toMatchObject({
+      applied: true,
+      authUserId: "u-man-active",
+      subscription: {
+        plan: "pro",
+        status: "active",
+        currentPeriodEnd: null,
+        isPro: true,
+      },
+    });
+    const migratedRow = getSubscriptionRow("u-man-active", db);
+    expect(migratedRow).toMatchObject({
+      polar_customer_id: "cus_polar_1",
+      polar_subscription_id: "sub_polar_1",
+      plan: "pro",
+      status: "active",
+      current_period_end: null,
+    });
+    expect(getSubscriptionSource(migratedRow)).toBe("polar");
+
+    // Duplicate subscription.created for the now-Polar subscription is still rejected as stale_event
+    expect(
+      applySubscriptionWebhook(
+        "subscription.created",
+        {
+          id: "sub_polar_1",
+          customerId: "cus_polar_1",
+          status: "active",
+          createdAt: t0,
+          modifiedAt: t1,
+          customer: { id: "cus_polar_1", externalId: "u-man-active" },
+        },
+        { database: db }
+      )
+    ).toEqual({
+      applied: false,
+      reason: "stale_event",
+      authUserId: "u-man-active",
+    });
+
+    // 2. subscription.created with status='trialing' also replaces Manual Pro and adopts Polar's currentPeriodEnd
+    const polarEnd = "2026-12-24T00:00:00.000Z";
+    const resTrial = applySubscriptionWebhook(
+      "subscription.created",
+      {
+        id: "sub_polar_2",
+        customerId: "cus_polar_2",
+        status: "trialing",
+        currentPeriodEnd: polarEnd,
+        createdAt: t0,
+        modifiedAt: t0,
+        customer: { id: "cus_polar_2", externalId: "u-man-trial" },
+      },
+      { database: db }
+    );
+    expect(resTrial).toMatchObject({
+      applied: true,
+      authUserId: "u-man-trial",
+      subscription: {
+        plan: "pro",
+        status: "trialing",
+        currentPeriodEnd: polarEnd,
+        isPro: true,
+      },
+    });
+    expect(getSubscriptionSource(getSubscriptionRow("u-man-trial", db))).toBe(
+      "polar"
+    );
+
+    // 3. subscription.created with status='incomplete' does NOT overwrite Manual Pro
+    expect(
+      applySubscriptionWebhook(
+        "subscription.created",
+        {
+          id: "sub_polar_inc",
+          customerId: "cus_polar_inc",
+          status: "incomplete",
+          createdAt: t0,
+          modifiedAt: t0,
+          customer: { id: "cus_polar_inc", externalId: "u-man-inc" },
+        },
+        { database: db }
+      )
+    ).toEqual({
+      applied: false,
+      reason: "different_subscription",
+      authUserId: "u-man-inc",
+    });
+    expect(getSubscriptionRow("u-man-inc", db)).toMatchObject({
+      plan: "pro",
+      status: "active",
+      polar_subscription_id: null,
+      current_period_end: manualEnd,
+    });
+
+    // 4. Existing free row (plan='free', polar_subscription_id=null) still transitions to Polar Pro on subscription.created
+    const resFree = applySubscriptionWebhook(
+      "subscription.created",
+      {
+        id: "sub_polar_free",
+        customerId: "cus_polar_free",
+        status: "active",
+        currentPeriodEnd: "2027-01-10T00:00:00.000Z",
+        createdAt: t0,
+        modifiedAt: t0,
+        customer: { id: "cus_polar_free", externalId: "u-free-row" },
+      },
+      { database: db }
+    );
+    expect(resFree).toMatchObject({
+      applied: true,
+      authUserId: "u-free-row",
+      subscription: {
+        plan: "pro",
+        status: "active",
+        isPro: true,
+      },
+    });
+
+    db.close();
+  });
 });
