@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@next/third-parties": "14.2.35",
+    "@polar-sh/sdk": "^0.49.0",
     "lucide-react": "^1.23.0",
     "next": "14.2.35",
     "react": "^18",

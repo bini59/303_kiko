@@ -2,9 +2,12 @@ import { randomUUID } from "crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { NextRequest } from "next/server";
 import { syncDeletions } from "./auth";
+import { cancelActivePolarSubscription } from "./billing";
 import { getDb, runInTransaction } from "./db";
 import { getAuthEnv, getEnv } from "./env";
-import { purgeUserByAuthId } from "./users";
+import { isMembershipBlocked, purgeUserByAuthId } from "./users";
+
+export { isMembershipBlocked };
 
 export type MembershipState = "active" | "absent" | "suspended" | "withdrawn";
 
@@ -178,16 +181,6 @@ export function membershipEpoch(
   return row?.epoch ?? 0;
 }
 
-export function isMembershipBlocked(
-  userId: string,
-  database: DatabaseSync = getDb()
-): boolean {
-  const row = database
-    .prepare("SELECT blocked FROM membership_state WHERE auth_user_id = ?")
-    .get(userId) as { blocked: number } | undefined;
-  return Boolean(row?.blocked);
-}
-
 export function pendingRejoin(
   userId: string,
   database: DatabaseSync = getDb()
@@ -217,5 +210,9 @@ export function prepareRejoin(
 export async function syncKikoDeletions(
   database: DatabaseSync = getDb()
 ): Promise<number> {
-  return syncDeletions((userId) => purgeUserByAuthId(userId, database));
+  return syncDeletions((userId) =>
+    purgeUserByAuthId(userId, database, async (authUserId) => {
+      await cancelActivePolarSubscription(authUserId, database);
+    })
+  );
 }

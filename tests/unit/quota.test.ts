@@ -180,14 +180,36 @@ describe("quota module", () => {
       )
     ).toBe("free");
 
-    // Revoked always drops to free even with future timestamps
+    // Revoked grants pro_grace until grace_until expires, then drops to free even with future period_end
     expect(
       resolveUserPlan(
         {
           plan: "pro",
           status: "revoked",
           current_period_end: "2027-01-01T00:00:00.000Z",
-          grace_until: "2027-01-01T00:00:00.000Z",
+          grace_until: "2026-12-17T00:00:00.000Z",
+        },
+        now
+      )
+    ).toBe("pro_grace");
+    expect(
+      resolveUserPlan(
+        {
+          plan: "pro",
+          status: "revoked",
+          current_period_end: "2027-01-01T00:00:00.000Z",
+          grace_until: "2026-12-05T00:00:00.000Z",
+        },
+        now
+      )
+    ).toBe("free");
+    expect(
+      resolveUserPlan(
+        {
+          plan: "pro",
+          status: "revoked",
+          current_period_end: "2027-01-01T00:00:00.000Z",
+          grace_until: null,
         },
         now
       )
@@ -420,6 +442,26 @@ describe("quota module", () => {
       used: 3,
       limit: null,
       remaining: null,
+    });
+
+    // Revoked subscription in 7-day grace window stays unlimited, then drops to Free quota
+    db.prepare(
+      "INSERT INTO subscription (auth_user_id, polar_subscription_id, plan, status, current_period_end, grace_until) VALUES (?, 'sub_rev', 'pro', 'revoked', '2027-01-10T00:00:00.000Z', '2026-12-17T00:00:00.000Z')"
+    ).run("u-rev-grace");
+
+    const revGrace1 = reserveUserQuota("u-rev-grace", now, db);
+    expect(revGrace1.allowed).toBe(true);
+    if (!revGrace1.allowed) throw new Error("expected allowed");
+    expect(revGrace1.usage.plan).toBe("pro_grace");
+    expect(revGrace1.usage.limit).toBeNull();
+    revGrace1.commit();
+
+    const afterGrace = new Date("2026-12-18T00:00:00.000Z");
+    const revExpired = reserveUserQuota("u-rev-grace", afterGrace, db);
+    expect(revExpired).toMatchObject({
+      allowed: false,
+      code: "FREE_QUOTA_EXCEEDED",
+      usage: { plan: "free", used: 1, limit: 1, remaining: 0 },
     });
 
     db.close();

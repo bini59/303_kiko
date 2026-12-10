@@ -38,6 +38,7 @@ export const SCHEMA_SQL = `
     status                TEXT NOT NULL DEFAULT 'free',
     current_period_end    TEXT,
     grace_until           TEXT,
+    last_event_at         TEXT,
     updated_at            TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -69,7 +70,17 @@ export function openDatabase(dbPath?: string): DatabaseSync {
   const database = new DatabaseSync(resolvedPath, { timeout: 5000 });
   database.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;");
   database.exec(SCHEMA_SQL);
+  ensureSubscriptionLastEventAtColumn(database);
   return database;
+}
+
+function ensureSubscriptionLastEventAtColumn(database: DatabaseSync): void {
+  const columns = database
+    .prepare("PRAGMA table_info(subscription)")
+    .all() as Array<{ name: string }>;
+  if (!columns.some((col) => col.name === "last_event_at")) {
+    database.exec("ALTER TABLE subscription ADD COLUMN last_event_at TEXT");
+  }
 }
 
 const g = globalThis as typeof globalThis & {
