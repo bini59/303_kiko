@@ -1,7 +1,9 @@
 "use client";
 
+import { useRef } from "react";
 import { AlignLeft, Languages, MousePointerClick } from "lucide-react";
 import { Card } from "./ui/Card";
+import { PricingSection } from "./PricingSection";
 import { YouTubeInput } from "./YouTubeInput";
 
 interface LandingProps {
@@ -30,10 +32,25 @@ const FEATURES = [
 ];
 
 export function Landing({ onSubmit, loading, error }: LandingProps) {
+  const heroRef = useRef<HTMLElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const handleStartFree = () => {
+    heroRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    try {
+      inputRef.current?.focus({ preventScroll: true });
+    } catch {
+      inputRef.current?.focus();
+    }
+  };
+
   return (
     <main>
       {/* 히어로 — above the fold */}
-      <section className="min-h-[100svh] flex flex-col items-center justify-center px-5">
+      <section
+        ref={heroRef}
+        className="min-h-[calc(100svh-3.5rem)] flex flex-col items-center justify-center px-5"
+      >
         <div className="w-full max-w-[560px] text-center">
           <h1 className="font-heading text-6xl md:text-7xl text-foreground font-extrabold -tracking-[0.03em]">
             Kiko
@@ -43,7 +60,11 @@ export function Landing({ onSubmit, loading, error }: LandingProps) {
           </p>
 
           <div className="mt-10 text-left">
-            <YouTubeInput onSubmit={onSubmit} loading={loading} />
+            <YouTubeInput
+              onSubmit={onSubmit}
+              loading={loading}
+              inputRef={inputRef}
+            />
             {error && (
               <p className="font-body text-sm text-accent mt-2" role="alert">
                 {error}
@@ -78,6 +99,8 @@ export function Landing({ onSubmit, loading, error }: LandingProps) {
           ))}
         </div>
       </section>
+
+      <PricingSection onStartFree={handleStartFree} />
     </main>
   );
 }
