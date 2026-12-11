@@ -31,7 +31,7 @@ YouTube 영상 기반 일본어 학습 MVP. 자막 동기화 + LLM 번역 검증
 - **Test**: Vitest (단위/통합) + Playwright (E2E)
 - **Package Manager**: pnpm
 - **API**: YouTube Data API v3, youtube_transcript_api (Python)
-- **LLM**: OpenAI API (gpt-4o-mini, 전략 패턴)
+- **LLM**: OpenAI API (gpt-6-luna, 전략 패턴)
 
 ## 시작하기
 

@@ -48,7 +48,10 @@ describe('OpenAIProvider', () => {
     expect(options.headers.Authorization).toBe('Bearer test-api-key')
 
     const body = JSON.parse(options.body)
-    expect(body.model).toBe('gpt-4o-mini')
+    expect(body.model).toBe('gpt-6-luna')
+    expect(body.max_completion_tokens).toBe(2000)
+    expect(body).not.toHaveProperty('max_tokens')
+    expect(body).not.toHaveProperty('temperature')
   })
 
   it('throws on API error with message', async () => {
