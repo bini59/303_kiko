@@ -9,7 +9,7 @@ interface VideoPlayerProps {
 
 export function VideoPlayer({ playerRef, title }: VideoPlayerProps) {
   return (
-    <Card className="overflow-hidden p-0">
+    <Card padding="none" className="overflow-hidden">
       <div ref={playerRef as React.LegacyRef<HTMLDivElement>} className="aspect-video w-full" />
       {title && (
         <div className="p-4">

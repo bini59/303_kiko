@@ -39,10 +39,10 @@ export function ScriptPanel({
       </h3>
       {transcriptError ? (
         <div
-          className="font-body text-muted text-center py-10 px-4"
+          className="font-body text-muted text-center py-10 px-4 rounded-2xl border border-danger-border bg-danger-soft"
           role="status"
         >
-          <p className="text-accent font-bold mb-1">{transcriptError}</p>
+          <p className="text-danger-text font-bold mb-1">{transcriptError}</p>
           <p className="text-sm">
             다시 시도하거나 자막이 있는 다른 영상을 골라주세요.
           </p>

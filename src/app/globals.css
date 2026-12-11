@@ -4,10 +4,28 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --color-success: #047857;
+  --color-success-text: #065f46;
+  --color-success-border: #6ee7b7;
+  --color-success-soft: #ecfdf5;
+
+  --color-danger: #dc2626;
+  --color-danger-text: #b91c1c;
+  --color-danger-border: #fecaca;
+  --color-danger-soft: #fef2f2;
+
+  --color-warning: #b45309;
+  --color-warning-text: #78350f;
+  --color-warning-border: #fcd34d;
+  --color-warning-soft: #fffbeb;
+}
+
 body {
   color: #17181c;
   background-color: #f4f5f7;
   font-family: "Pretendard Variable", Pretendard, -apple-system,
-    BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+    BlinkMacSystemFont, "Apple SD Gothic Neo", "Hiragino Sans",
+    "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
   -webkit-font-smoothing: antialiased;
 }

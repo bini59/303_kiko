@@ -27,24 +27,24 @@ export function GracePeriodBanner({
       : "7일 유예 기간 동안 Pro 혜택이 유지되며, 기간 종료 후 Free 플랜으로 전환됩니다. 계속 이용하시려면 구독을 갱신해 주세요.");
 
   const ctaClasses =
-    "inline-flex items-center justify-center shrink-0 min-h-10 rounded-xl bg-amber-950 px-4 py-2 text-[13.5px] font-semibold text-white transition-colors duration-100 hover:bg-amber-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700/40";
+    "inline-flex items-center justify-center shrink-0 min-h-10 rounded-xl bg-warning-text px-4 py-2 text-[13.5px] font-semibold text-white transition-colors duration-100 hover:bg-warning focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warning/40";
 
   return (
     <div
       role="alert"
-      className={`rounded-[18px] border border-amber-300 bg-amber-50 px-5 py-4 text-amber-950 shadow-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${className}`}
+      className={`rounded-[18px] border border-warning-border bg-warning-soft px-5 py-4 text-warning-text shadow-card flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${className}`}
     >
       <div className="flex items-start gap-3">
         <AlertTriangle
           size={20}
-          className="text-amber-700 shrink-0 mt-0.5"
+          className="text-warning shrink-0 mt-0.5"
           aria-hidden="true"
         />
         <div className="space-y-1 text-[14px]">
-          <p className="font-heading font-bold text-amber-950">
+          <p className="font-heading font-bold text-warning-text">
             Pro 유예 기간이 진행 중입니다
           </p>
-          <p className="font-body text-amber-900 leading-[1.55]">{bodyText}</p>
+          <p className="font-body text-warning-text/90 leading-[1.55]">{bodyText}</p>
         </div>
       </div>
 

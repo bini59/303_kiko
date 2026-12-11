@@ -37,6 +37,7 @@
 - 관리자 유저/구독 API (`src/lib/require-admin.ts`, `src/lib/admin-users.ts`, `src/lib/admin-types.ts`, `/api/admin/users`, `/api/admin/users/[authUserId]/subscription`): `321_auth` `isAdminUser` 권한 검증(401/403/503), `auth_profile`·`subscription`·당월 `verify_usage` 조인 조회(검색/플랜 필터/페이지네이션), 수동 Pro 부여/해제(ISO 날짜 검증 및 활성 Polar 유료 구독 충돌 409 방어).
 - 관리자 화면 및 네비게이션 (`src/app/admin/page.tsx`, `src/components/AdminUsersClient.tsx`, `src/components/ManualProDialog.tsx`, `src/lib/admin-format.ts`, `src/components/Header.tsx`): 서버 `verifyAdminBySid` 가드(401 로그인 리다이렉트·403/503 안내), 이메일/이름/ID 검색·플랜 필터(`전체`/`Pro`/`Free`)·페이지네이션 테이블, 수동 Pro 부여(`PUT`)/해제(`DELETE`) 및 활성 Polar 구독 변경 비활성 다이얼로그, `Header`의 `isAdmin === true` 전용 `/admin` 링크.
 - 퍼널 분석·세션 리플레이·SEO (`src/lib/analytics.ts`, `src/components/ClarityScript.tsx`, `src/lib/site.ts`, `src/app/layout.tsx`, `src/app/robots.ts`, `src/app/sitemap.ts`): GA4 퍼널 이벤트 6종(`pricing_view`, `pricing_interval_toggle`, `checkout_click`, `checkout_success`, `verify_attempt`, `verify_quota_hit`) 안전 래퍼, 프로덕션 전용 Microsoft Clarity(`NEXT_PUBLIC_CLARITY_ID`) 및 PII 마스킹(`data-clarity-mask="true"`, `/privacy` 고지), `metadataBase`/canonical/OpenGraph/Twitter 메타데이터, `/account`·`/admin` noindex, `robots.txt` 및 `sitemap.xml`.
+- 디자인 토큰·컴포넌트 (`tailwind.config.ts`, `src/app/globals.css`, `src/components/ui/Card.tsx`, `src/components/ui/Input.tsx`): `success`/`danger`/`warning` 시맨틱 컬러 토큰(텍스트·보더·연한 배경) 및 CSS 변수, `PRETENDARD` 스택 뒤 일본어 폰트 폴백(`Hiragino Sans`, `Hiragino Kaku Gothic ProN`, `Noto Sans JP`, `Yu Gothic`), 에러·오답·유예 경고 상태 시맨틱 컬러 통일, `Card` `padding` prop(`none`/`sm`/`md`) 및 기본 `p-6` 충돌 방지.
 - 자막 동기화: YouTube IFrame API onStateChange + 타임스탬프 매칭
 
 ## 작업 플로우
@@ -71,7 +72,7 @@
 - 판정 응답은 서버/provider/UI/저장 시 구조 검사. 기록 로드 시 잘못된 원소만 제외하고 정상 기록 보존.
 
 ## 테스트 현황
-- 단위/통합 테스트: 38개 파일, 245 테스트
+- 단위/통합 테스트: 39개 파일, 253 테스트
 - E2E 테스트: 1개 파일, 6 테스트
 - 전체 통과 (typecheck + build 포함)
 

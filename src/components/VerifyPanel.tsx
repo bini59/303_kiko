@@ -291,16 +291,29 @@ export function VerifyPanel({
         </div>
       )}
       {error && !isLimitReached && (
-        <p role="alert" className="text-accent text-sm">
+        <p role="alert" className="text-danger text-sm">
           {error}
         </p>
       )}
       {result && (
-        <div role="status" className="space-y-2 text-sm">
-          <p className="font-bold">
+        <div
+          role="status"
+          className={`rounded-2xl border p-3.5 space-y-2 text-sm ${
+            result.isCorrect
+              ? "border-success-border bg-success-soft"
+              : "border-danger-border bg-danger-soft"
+          }`}
+        >
+          <p
+            className={`font-bold ${
+              result.isCorrect ? "text-success-text" : "text-danger-text"
+            }`}
+          >
             {result.isCorrect ? "정답" : "오답"} · {result.score}점
           </p>
-          <p>추천 번역: {result.correctedTranslation}</p>
+          <p className="text-foreground">
+            추천 번역: {result.correctedTranslation}
+          </p>
           <p className="text-muted">{result.explanation}</p>
         </div>
       )}

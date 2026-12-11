@@ -13,9 +13,12 @@ describe("ScriptPanel", () => {
       />
     );
 
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "이 영상에는 자막이 없습니다"
-    );
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("이 영상에는 자막이 없습니다");
+    expect(status).toHaveClass("border-danger-border", "bg-danger-soft");
+    const message = screen.getByText("이 영상에는 자막이 없습니다");
+    expect(message).toHaveClass("text-danger-text");
+    expect(message).not.toHaveClass("text-accent");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
