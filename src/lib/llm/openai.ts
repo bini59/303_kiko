@@ -9,7 +9,7 @@ export class OpenAIProvider implements LLMProvider {
   constructor(options: LLMProviderOptions) {
     this.apiKey = options.apiKey;
     this.baseUrl = (options.baseUrl || process.env.LLM_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
-    this.model = options.model || process.env.LLM_MODEL || "gpt-4o-mini";
+    this.model = options.model || process.env.LLM_MODEL || "gpt-6-luna";
   }
 
   async verify(request: VerifyRequest): Promise<VerifyResult> {
@@ -43,8 +43,9 @@ export class OpenAIProvider implements LLMProvider {
           },
           { role: "user", content: prompt },
         ],
-        temperature: 0.3,
-        max_tokens: 1000,
+        // Reasoning models (gpt-5+, gpt-6-*) reject max_tokens and non-default temperature.
+        // max_completion_tokens also covers reasoning tokens, so leave headroom.
+        max_completion_tokens: 2000,
       }),
     });
 

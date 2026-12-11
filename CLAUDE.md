@@ -17,7 +17,7 @@
 
 ## API 키
 - YouTube Data API v3: `.env.local` → `YOUTUBE_API_KEY`
-- Translation Verification: 서버 전용 `LLM_API_KEY`, `LLM_BASE_URL`(기본 OpenAI v1), `LLM_MODEL`(기본 gpt-4o-mini). 운영 Compose는 OmniRoute 사용.
+- Translation Verification: 서버 전용 `LLM_API_KEY`, `LLM_BASE_URL`(기본 OpenAI v1), `LLM_MODEL`(기본 gpt-6-luna). 운영은 k3s Secret `kiko/env`로 OpenAI API 직접 호출 (OmniRoute 폐기).
 
 ## 디자인 시스템
 - `.claude/STYLE.md` 참조
