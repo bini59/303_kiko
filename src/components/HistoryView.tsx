@@ -68,7 +68,10 @@ export function HistoryView({ records, onBack }: HistoryViewProps) {
                   <p className="font-body text-base text-foreground">
                     {record.entry.text}
                   </p>
-                  <p className="font-body text-sm text-muted">
+                  <p
+                    data-clarity-mask="true"
+                    className="font-body text-sm text-muted"
+                  >
                     내 번역: {record.userTranslation}
                   </p>
                   {!record.result.isCorrect && (

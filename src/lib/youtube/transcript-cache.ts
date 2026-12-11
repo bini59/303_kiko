@@ -1,6 +1,5 @@
-import { mkdirSync } from "fs";
-import { dirname } from "path";
 import type { DatabaseSync } from "node:sqlite";
+import { getDb, openDatabase } from "@/lib/db";
 import { fetchTranscript } from "./transcript";
 import { TranscriptEntry } from "./types";
 
@@ -12,21 +11,9 @@ import { TranscriptEntry } from "./types";
 export class TranscriptCache {
   private db: DatabaseSync;
 
-  constructor(path: string) {
-    if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
-    // node:sqlite는 Node 22+ 내장 모듈. webpack이 번들링하지 않도록 런타임에 로드한다.
-    const { DatabaseSync } = process.getBuiltinModule(
-      "node:sqlite"
-    ) as typeof import("node:sqlite");
-    this.db = new DatabaseSync(path);
-    this.db.exec(`
-      CREATE TABLE IF NOT EXISTS transcripts (
-        video_id   TEXT PRIMARY KEY,
-        lang       TEXT NOT NULL,
-        entries    TEXT NOT NULL,
-        created_at TEXT NOT NULL DEFAULT (datetime('now'))
-      )
-    `);
+  constructor(pathOrDb: string | DatabaseSync) {
+    this.db =
+      typeof pathOrDb === "string" ? openDatabase(pathOrDb) : pathOrDb;
   }
 
   get(videoId: string): TranscriptEntry[] | null {
@@ -45,13 +32,8 @@ export class TranscriptCache {
   }
 }
 
-let shared: TranscriptCache | null = null;
-
 function sharedCache(): TranscriptCache {
-  shared ??= new TranscriptCache(
-    process.env.TRANSCRIPT_CACHE_PATH || "data/kiko.db"
-  );
-  return shared;
+  return new TranscriptCache(getDb());
 }
 
 /**

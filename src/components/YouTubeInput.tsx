@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, FormEvent } from "react";
+import { useState, FormEvent, Ref } from "react";
 import { Button } from "./ui/Button";
 import { Input } from "./ui/Input";
 import { extractVideoId } from "@/lib/utils/url";
@@ -8,9 +8,14 @@ import { extractVideoId } from "@/lib/utils/url";
 interface YouTubeInputProps {
   onSubmit: (videoId: string) => void;
   loading?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
 }
 
-export function YouTubeInput({ onSubmit, loading = false }: YouTubeInputProps) {
+export function YouTubeInput({
+  onSubmit,
+  loading = false,
+  inputRef,
+}: YouTubeInputProps) {
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
 
@@ -31,6 +36,7 @@ export function YouTubeInput({ onSubmit, loading = false }: YouTubeInputProps) {
     <form onSubmit={handleSubmit} className="flex gap-3 items-start w-full">
       <div className="flex-1">
         <Input
+          ref={inputRef}
           placeholder="YouTube URL을 입력하세요"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
