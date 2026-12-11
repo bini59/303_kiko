@@ -27,6 +27,12 @@ describe("GracePeriodBanner", () => {
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("Pro 유예 기간이 진행 중입니다");
     expect(alert).toHaveTextContent("2026년 12월 20일 (UTC)까지");
+    expect(alert).toHaveClass(
+      "border-warning-border",
+      "bg-warning-soft",
+      "text-warning-text"
+    );
+    expect(alert.className).not.toMatch(/amber-/);
     expect(
       screen.getByRole("link", { name: "구독 갱신하기" })
     ).toHaveAttribute("href", "/account");

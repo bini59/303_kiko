@@ -82,6 +82,9 @@ it("saves a successful verification without extra usage fields and updates remai
   fireEvent.click(screen.getByRole("button", { name: "검증하기" }));
 
   await screen.findByText("오답 · 40점");
+  const statusBox = screen.getByRole("status");
+  expect(statusBox).toHaveClass("border-danger-border", "bg-danger-soft");
+  expect(screen.getByText("오답 · 40점")).toHaveClass("text-danger-text");
   await screen.findByText("무료 체험 2/3회 남음");
   expect(loadHistory()).toEqual([
     expect.objectContaining({
@@ -122,6 +125,8 @@ it("shows server errors without saving a record", async () => {
       "검증 기능이 설정되지 않았습니다"
     )
   );
+  expect(screen.getByRole("alert")).toHaveClass("text-danger");
+  expect(screen.getByRole("alert")).not.toHaveClass("text-accent");
   expect(loadHistory()).toEqual([]);
 });
 
@@ -428,6 +433,10 @@ it("tracks verify_attempt, verify_quota_hit without double-firing, checkout_clic
     target: { value: "안녕하세요" },
   });
   fireEvent.click(screen.getByRole("button", { name: "검증하기" }));
+  await screen.findByText("정답 · 100점");
+  const correctBox = screen.getByRole("status");
+  expect(correctBox).toHaveClass("border-success-border", "bg-success-soft");
+  expect(screen.getByText("정답 · 100점")).toHaveClass("text-success-text");
   expect(gtag).toHaveBeenCalledWith("event", "verify_attempt", {
     plan: "pro",
   });

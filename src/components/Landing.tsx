@@ -66,7 +66,7 @@ export function Landing({ onSubmit, loading, error }: LandingProps) {
               inputRef={inputRef}
             />
             {error && (
-              <p className="font-body text-sm text-accent mt-2" role="alert">
+              <p className="font-body text-sm text-danger mt-2" role="alert">
                 {error}
               </p>
             )}

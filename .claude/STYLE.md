@@ -56,11 +56,14 @@ Always aim to:
 - **line**: `#ecedf0` — 1px 보더
 - **chip**: `#f1f3f6` — 칩/뱃지 배경
 - **accent**: `#3e5bff` — 파란 accent (`accent/10`, `accent/40` 투명도 변형 자주 사용)
+- **success**: `DEFAULT` `#047857` / `text` `#065f46` / `border` `#6ee7b7` / `soft` `#ecfdf5` — 성공/정답 강조·텍스트·보더·연한 배경
+- **danger**: `DEFAULT` `#dc2626` / `text` `#b91c1c` / `border` `#fecaca` / `soft` `#fef2f2` — 에러/오답 강조·텍스트·보더·연한 배경
+- **warning**: `DEFAULT` `#b45309` / `text` `#78350f` / `border` `#fcd34d` / `soft` `#fffbeb` — 경고/유예 기간 강조·텍스트·보더·연한 배경
 
 > `secondary`, 손그림용 `hard*` shadow, `wobbly*` radius 토큰은 제거됨. `bg-muted`(과거 surface)는 더 이상 배경색이 아니다 → `bg-card`/`bg-chip`을 쓴다.
 
 ## Typography
-- **Font**: Pretendard Variable (CDN `@import`, `globals.css`). stack: `"Pretendard Variable", Pretendard, -apple-system, ...`. `font-heading`/`font-body` 모두 동일 stack
+- **Font**: Pretendard Variable (CDN `@import`, `globals.css`) + 일본어 폰트 폴백(`"Hiragino Sans"`, `"Hiragino Kaku Gothic ProN"`, `"Noto Sans JP"`, `"Yu Gothic"`). `font-heading`/`font-body` 모두 동일 stack
 - **Weights**: 제목 `font-extrabold`(800), 라벨/칩/버튼 `font-semibold`~`font-bold`. regular는 드물게
 - **Tracking**: 제목 음수(`-tracking-[0.01em]`~`-tracking-[0.02em]`), uppercase 라벨은 양수(`tracking-[0.04em]`) + `uppercase`
 - **Line-height**: 제목 tight(1.15~1.28), 본문/노트 loose(1.5~1.65)
@@ -84,14 +87,14 @@ Always aim to:
 - **transition**: `transition-colors duration-100`, `disabled:opacity-50`
 
 ## Cards (`src/components/ui/Card.tsx`)
-- **Base**: `bg-card border border-line rounded-[18px] shadow-card p-6`
+- **Base**: `bg-card border border-line rounded-[18px] shadow-card` + `padding` (`"none"` = `p-0`, `"sm"` = `p-4`, `"md"` = `p-6`, 기본 `"md"`). `className`에 기본 `p-*` 유틸리티가 있으면 기본 `p-6`과 충돌하지 않도록 생략한다
 - `decoration` prop은 호환용으로 남아있으나 무시된다(손그림 tape/tack 제거됨). 신규 코드에서 쓰지 말 것
 - 하이라이트가 필요하면 `ring-[1.6px] ring-accent/40`
 
 ## Inputs (`src/components/ui/Input.tsx`)
 - **Style**: `rounded-2xl border border-line bg-card`, `text-[15px]`, `placeholder:text-faint`
 - **Focus**: `focus:border-accent focus:ring-2 focus:ring-accent/40`
-- **Error**: `border-accent`, 에러 텍스트 `text-accent`
+- **Error**: `border-danger focus:border-danger focus:ring-danger/30` + `aria-invalid`, 에러 텍스트 `text-danger` (`role="alert"`)
 
 ## Chips / Pills (선택 상태 패턴)
 - 미선택: `bg-chip text-muted`

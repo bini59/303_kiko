@@ -53,8 +53,8 @@ export function HistoryView({ records, onBack }: HistoryViewProps) {
                     <span
                       className={`font-body text-xs font-bold px-2 py-0.5 rounded-full ${
                         record.result.isCorrect
-                          ? "bg-chip text-muted"
-                          : "bg-accent/10 text-accent"
+                          ? "bg-success-soft text-success-text border border-success-border"
+                          : "bg-danger-soft text-danger-text border border-danger-border"
                       }`}
                     >
                       {record.result.isCorrect ? "정답" : "오답"} ·{" "}
@@ -75,7 +75,7 @@ export function HistoryView({ records, onBack }: HistoryViewProps) {
                     내 번역: {record.userTranslation}
                   </p>
                   {!record.result.isCorrect && (
-                    <p className="font-body text-sm text-accent">
+                    <p className="font-body text-sm text-success">
                       추천 번역: {record.result.correctedTranslation}
                     </p>
                   )}
